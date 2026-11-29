@@ -1,0 +1,21 @@
+http:
+  routers:
+    rwe:
+      rule: "Host(`rwe.example.com`)"
+      entryPoints:
+        - websecure
+      service: rwe
+      middlewares:
+        - rwe-allowlist
+
+  middlewares:
+    rwe-allowlist:
+      ipAllowList:
+        sourceRange:
+          - "100.64.0.0/10"
+
+  services:
+    rwe:
+      loadBalancer:
+        servers:
+          - url: "http://172.18.0.1:8999"
