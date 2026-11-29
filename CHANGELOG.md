@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.8.0](https://github.com/KEBABSELLER6/rwe/compare/v0.7.0...v0.8.0) (2026-11-29)
+
+
+### Features
+
+* optional static token auth ([#60](https://github.com/KEBABSELLER6/rwe/issues/60)) ([62a68cb](https://github.com/KEBABSELLER6/rwe/commit/62a68cbb399d01b70f7c6608e767dbf6d0693d37))
+* run a job without network with --network none ([#57](https://github.com/KEBABSELLER6/rwe/issues/57)) ([a17b589](https://github.com/KEBABSELLER6/rwe/commit/a17b589e74e271fecd59721fed4388aedf5668d2))
+* warn about symlinks the client skips ([#59](https://github.com/KEBABSELLER6/rwe/issues/59)) ([b8ac1e9](https://github.com/KEBABSELLER6/rwe/commit/b8ac1e9f7e3c44621c820a74bf34c03e2cd92e6a))
+
 ## [0.7.0](https://github.com/KEBABSELLER6/rwe/compare/v0.6.0...v0.7.0) (2026-11-28)
 
 
