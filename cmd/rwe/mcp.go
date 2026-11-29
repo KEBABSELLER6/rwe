@@ -80,7 +80,7 @@ func serveMCP(ctx context.Context, cfg config) error {
 			if err != nil {
 				dst = "not downloaded: " + err.Error()
 			}
-			return formatRun(job, tail, dst), nil
+			return formatRun(job, tail, dst, client.SymlinkWarning(rec.Symlinks)), nil
 		},
 	}
 
@@ -163,9 +163,12 @@ func (t *lineTail) add(line string) {
 	}
 }
 
-func formatRun(job client.Job, tail lineTail, artifactsDir string) string {
+func formatRun(job client.Job, tail lineTail, artifactsDir, warning string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\njob_id: %s\n", summary(job), job.ID)
+	if warning != "" {
+		fmt.Fprintf(&b, "warning: %s\n", warning)
+	}
 	if artifactsDir != "" {
 		fmt.Fprintf(&b, "artifacts: %s\n", artifactsDir)
 		for _, a := range job.Artifacts {

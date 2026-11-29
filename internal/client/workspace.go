@@ -20,10 +20,11 @@ type Synced struct {
 	Files       int
 	Uploaded    int
 	Created     bool
+	Symlinks    []string
 }
 
 func (c *Client) Sync(ctx context.Context, dir string) (Synced, error) {
-	files, err := ListFiles(dir)
+	files, symlinks, err := ListFiles(dir)
 	if err != nil {
 		return Synced{}, err
 	}
@@ -60,7 +61,7 @@ func (c *Client) Sync(ctx context.Context, dir string) (Synced, error) {
 		return Synced{}, err
 	}
 
-	return Synced{WorkspaceID: id, Hash: tree.Files.Hash(), Files: len(tree.Files), Uploaded: uploaded, Created: created}, nil
+	return Synced{WorkspaceID: id, Hash: tree.Files.Hash(), Files: len(tree.Files), Uploaded: uploaded, Created: created, Symlinks: symlinks}, nil
 }
 
 func (c *Client) createWorkspace(ctx context.Context, dir string, files []string) (string, error) {

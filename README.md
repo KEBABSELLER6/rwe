@@ -103,6 +103,7 @@ Known limits:
 - A server restart ends running jobs with status `error` and removes their containers. Queued jobs are queued again, unless their workspace changed or is gone.
 - A sync with a running job gets 409: one job per workspace at a time.
 - Only the exec bit of a file is synced, not its full mode (files are 0644 or 0755).
+- Symlinks are not synced; `rwe run` and the MCP `run` tool warn about the ones they skip.
 - Artifacts: only regular files and directories come back, no symlinks. Globs are one level deep (`*`, `?`, `[a-z]`), no `**`. Locally only the latest job's artifacts are kept.
 - Caches have no size cap.
 

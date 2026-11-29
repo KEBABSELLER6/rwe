@@ -104,6 +104,9 @@ func runCmd(ctx context.Context, cfg config, args []string) (int, error) {
 	}
 
 	fmt.Fprintf(os.Stderr, "==> %s\n", summary(job))
+	if w := client.SymlinkWarning(rec.Symlinks); w != "" {
+		fmt.Fprintf(os.Stderr, "==> warning: %s\n", w)
+	}
 	start := time.Now()
 	dst, err := c.FetchArtifacts(ctx, cfg.dir, job)
 	rec.ArtifactsMS = time.Since(start).Milliseconds()

@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -17,27 +18,42 @@ import (
 
 const stateDir = ".rwe"
 
-func ListFiles(dir string) ([]string, error) {
+const maxListedSymlinks = 5
+
+func ListFiles(dir string) (files, symlinks []string, err error) {
 	candidates, err := gitFiles(dir)
 	if err != nil {
 		candidates, err = walkFiles(dir)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 
-	var files []string
 	for _, f := range candidates {
 		if skipped(f) {
 			continue
 		}
 		info, err := os.Lstat(filepath.Join(dir, f))
-		if err != nil || !info.Mode().IsRegular() {
-			continue
+		switch {
+		case err != nil:
+		case info.Mode().IsRegular():
+			files = append(files, f)
+		case info.Mode()&fs.ModeSymlink != 0:
+			symlinks = append(symlinks, f)
 		}
-		files = append(files, f)
 	}
-	return files, nil
+	return files, symlinks, nil
+}
+
+func SymlinkWarning(symlinks []string) string {
+	if len(symlinks) == 0 {
+		return ""
+	}
+	listed := strings.Join(symlinks[:min(len(symlinks), maxListedSymlinks)], ", ")
+	if more := len(symlinks) - maxListedSymlinks; more > 0 {
+		listed += fmt.Sprintf(" and %d more", more)
+	}
+	return fmt.Sprintf("skipped %d symlink(s), rwe syncs regular files only: %s", len(symlinks), listed)
 }
 
 func skipped(path string) bool {
