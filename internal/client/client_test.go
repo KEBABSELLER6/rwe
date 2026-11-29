@@ -209,13 +209,29 @@ func TestListFilesSkipsStateAndSymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	files, err := ListFiles(dir)
+	files, symlinks, err := ListFiles(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	slices.Sort(files)
 	if got := strings.Join(files, ","); got != "a.txt,d/b.txt" {
 		t.Fatalf("files = %s", got)
+	}
+	if !slices.Equal(symlinks, []string{"link"}) {
+		t.Fatalf("symlinks = %v, want [link]", symlinks)
+	}
+}
+
+func TestSymlinkWarning(t *testing.T) {
+	if got := SymlinkWarning(nil); got != "" {
+		t.Errorf("no symlinks: %q, want empty", got)
+	}
+	if got := SymlinkWarning([]string{"AGENTS.md"}); !strings.HasSuffix(got, ": AGENTS.md") {
+		t.Errorf("one symlink: %q", got)
+	}
+	got := SymlinkWarning([]string{"a", "b", "c", "d", "e", "f", "g"})
+	if !strings.HasPrefix(got, "skipped 7 ") || !strings.HasSuffix(got, ": a, b, c, d, e and 2 more") {
+		t.Errorf("seven symlinks: %q", got)
 	}
 }
 

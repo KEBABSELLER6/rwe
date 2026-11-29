@@ -26,6 +26,7 @@ type RunRecord struct {
 	Files       int              `json:"files"`
 	Uploaded    int              `json:"uploaded"`
 	Created     bool             `json:"created_workspace,omitempty"`
+	Symlinks    []string         `json:"skipped_symlinks,omitempty"`
 	SyncMS      int64            `json:"sync_ms"`
 	QueueMS     int64            `json:"queue_ms"`
 	PhasesMS    map[string]int64 `json:"phases_ms,omitempty"`

@@ -52,7 +52,7 @@ func (c *Client) Run(ctx context.Context, dir string, spec JobSpec, emit func(li
 	if err != nil {
 		return Job{}, rec, fmt.Errorf("sync: %w", err)
 	}
-	rec.Hash, rec.Files, rec.Uploaded, rec.Created = synced.Hash, synced.Files, synced.Uploaded, synced.Created
+	rec.Hash, rec.Files, rec.Uploaded, rec.Created, rec.Symlinks = synced.Hash, synced.Files, synced.Uploaded, synced.Created, synced.Symlinks
 	submitCtx, cancel := detached(ctx)
 	job, err := c.Submit(submitCtx, synced, spec)
 	cancel()
