@@ -16,6 +16,7 @@ type config struct {
 	Image     string   `json:"image"`
 	Caches    []string `json:"caches"`
 	Artifacts []string `json:"artifacts"`
+	Token     string   `json:"token"`
 
 	dir string
 }
@@ -30,20 +31,21 @@ func loadConfig(dir string) (config, error) {
 	cfg.dir = dir
 
 	if userDir, err := os.UserConfigDir(); err == nil {
-		if err := mergeFile(&cfg, filepath.Join(userDir, "rwe", "config.json")); err != nil {
+		if err := mergeFile(&cfg, filepath.Join(userDir, "rwe", "config.json"), true); err != nil {
 			return config{}, err
 		}
 	}
-	if err := mergeFile(&cfg, filepath.Join(dir, projectConfigFile)); err != nil {
+	if err := mergeFile(&cfg, filepath.Join(dir, projectConfigFile), false); err != nil {
 		return config{}, err
 	}
 
 	mergeEnv(&cfg.Server, "RWE_URL")
+	mergeEnv(&cfg.Token, "RWE_TOKEN")
 	mergeEnv(&cfg.Image, "RWE_IMAGE")
 	return cfg, nil
 }
 
-func mergeFile(cfg *config, path string) error {
+func mergeFile(cfg *config, path string, allowToken bool) error {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -56,6 +58,9 @@ func mergeFile(cfg *config, path string) error {
 	if err := json.Unmarshal(raw, &file, json.RejectUnknownMembers(true)); err != nil {
 		return fmt.Errorf("config %s: %w", path, err)
 	}
+	if file.Token != "" && !allowToken {
+		return fmt.Errorf("config %s: token belongs in ~/.config/rwe/config.json or RWE_TOKEN, not in a project file", path)
+	}
 	if file.Server != "" {
 		cfg.Server = file.Server
 	}
@@ -67,6 +72,9 @@ func mergeFile(cfg *config, path string) error {
 	}
 	if file.Artifacts != nil {
 		cfg.Artifacts = file.Artifacts
+	}
+	if file.Token != "" {
+		cfg.Token = file.Token
 	}
 	return nil
 }

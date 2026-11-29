@@ -14,6 +14,7 @@ func setup(t *testing.T, user, project string) string {
 	t.Setenv("XDG_CONFIG_HOME", home)
 	t.Setenv("RWE_URL", "")
 	t.Setenv("RWE_IMAGE", "")
+	t.Setenv("RWE_TOKEN", "")
 
 	if user != "" {
 		write(t, filepath.Join(home, "rwe", "config.json"), user)
@@ -96,5 +97,25 @@ func TestConfigArtifactsFromProjectReplaceUser(t *testing.T) {
 	}
 	if !slices.Equal(cfg.Artifacts, []string{"coverage.out", "dist"}) {
 		t.Fatalf("artifacts = %v, want the project's list", cfg.Artifacts)
+	}
+}
+
+func TestConfigToken(t *testing.T) {
+	dir := setup(t, `{"token": "from-user"}`, "")
+	cfg, err := loadConfig(dir)
+	if err != nil || cfg.Token != "from-user" {
+		t.Fatalf("token = %q, err = %v, want from-user", cfg.Token, err)
+	}
+
+	t.Setenv("RWE_TOKEN", "from-env")
+	if cfg, err = loadConfig(dir); err != nil || cfg.Token != "from-env" {
+		t.Fatalf("token = %q, err = %v, want env to win", cfg.Token, err)
+	}
+}
+
+func TestConfigRejectsTokenInProject(t *testing.T) {
+	_, err := loadConfig(setup(t, "", `{"token": "committed"}`))
+	if err == nil || !strings.Contains(err.Error(), "token") {
+		t.Fatalf("err = %v, want a token error", err)
 	}
 }

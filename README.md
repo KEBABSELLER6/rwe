@@ -79,8 +79,9 @@ restart your agent's MCP server so it picks up the new binary.
 - **Not a security boundary.** Containers run as the server's user with `no-new-privileges` and a
   pids limit, and they _have network access_ unless the job asks for none (`rwe run --network none`,
   or `network: "none"` in the MCP `run` tool). Treat a job as code running on the box.
-- **No authentication.** Anyone who can reach the port can run containers on the box. Keep it on a
-  private network you control (LAN, Tailscale, …) and firewall it there. Auth is yours to add in front.
+- **One shared token, no users.** With `RWE_TOKEN` set on the server, every request needs it; without
+  it, anyone who can reach the port can run containers on the box. Over plain `http://` the token is
+  sent in the clear, so keep rwe on a private network you control (LAN, Tailscale, …) or behind TLS.
 - **Docker only**, no Docker-in-Docker.
 
 ## Current state
@@ -114,11 +115,11 @@ On a Linux box with Docker and systemd, using the files in [`deploy/`](deploy/):
 ```sh
 sudo useradd --system --groups docker --home-dir /var/lib/rwe --no-create-home --shell /usr/sbin/nologin rwe
 sudo install -m 755 rwe-server-linux-amd64 /usr/local/bin/rwe-server   # checked as in Install
-sudo install -D -m 644 deploy/server.env /etc/rwe/server.env
+sudo install -D -m 600 deploy/server.env /etc/rwe/server.env   # then set RWE_TOKEN, e.g. openssl rand -hex 32
 sudo install -m 644 deploy/rwe.service /etc/systemd/system/rwe.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now rwe
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8999/jobs/healthcheck   # 400: rwe answers
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8999/jobs/healthcheck   # 400, or 401 with a token: rwe answers
 ```
 
 - `rwe` is a system user; jobs run as its uid. It needs the `docker` group, which is root-equivalent
@@ -128,7 +129,10 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8999/jobs/healthcheck 
 - Logs: `journalctl -u rwe -f`. From your machine, `rwe run -i busybox -- true` checks the whole path.
 - Upgrade: install the new `rwe-server` over the old one and restart. Queued jobs are queued again;
   running ones end with `error`, so restart between jobs.
-- rwe has no authentication, so only your network should reach it. Either firewall the port
+- Auth: put the same token in `"token"` of `~/.config/rwe/config.json` on your machine (or `RWE_TOKEN`);
+  the CLI and `rwe mcp` send it as `Authorization: Bearer`. A `.rwe.json` with a token is an error,
+  since project files get committed. An empty `RWE_TOKEN` turns auth off.
+- Even with a token, only your network should reach rwe. Either firewall the port
   (`sudo ufw allow from 192.168.1.0/24 to any port 8999`) or bind `RWE_ADDR` to an address only a
   reverse proxy reaches and let the proxy add TLS and an IP allowlist. [`deploy/traefik.yml`](deploy/traefik.yml)
   is a Traefik file-provider route for that, with rwe on the Docker bridge gateway (`172.18.0.1:8999`)

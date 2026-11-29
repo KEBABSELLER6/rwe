@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -40,6 +41,11 @@ func newTestClient(t *testing.T) *Client {
 
 func newTestClientWith(t *testing.T, runner service.Runner) *Client {
 	t.Helper()
+	return New(newTestServerURL(t, runner, ""), "")
+}
+
+func newTestServerURL(t *testing.T, runner service.Runner, token string) string {
+	t.Helper()
 	data := t.TempDir()
 	ws, err := service.NewWorkspaceService(filepath.Join(data, "workspaces"), service.DefaultWorkspaceLimits.Retention)
 	if err != nil {
@@ -52,9 +58,9 @@ func newTestClientWith(t *testing.T, runner service.Runner) *Client {
 	go jobs.Start(t.Context())
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	srv := httptest.NewServer(handler.NewRouter(ws, jobs, logger))
+	srv := httptest.NewServer(handler.RequireToken(token, handler.NewRouter(ws, jobs, logger)))
 	t.Cleanup(srv.Close)
-	return New(srv.URL)
+	return srv.URL
 }
 
 func writeFiles(t *testing.T, dir string, files map[string]string) {
@@ -87,6 +93,21 @@ func TestRunSyncsAndStreamsLogs(t *testing.T) {
 	want := []string{"a.txt", "sub", "no trailing newline"}
 	if !slices.Equal(lines, want) {
 		t.Fatalf("lines = %q, want %q", lines, want)
+	}
+}
+
+func TestRunSendsToken(t *testing.T) {
+	url := newTestServerURL(t, lsRunner{}, "s3cret")
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"a.txt": "a"})
+	spec := JobSpec{Image: "img", Command: []string{"ls"}}
+
+	if _, _, err := New(url, "s3cret").Run(t.Context(), dir, spec, func(string) {}); err != nil {
+		t.Fatalf("with token: %v", err)
+	}
+	_, _, err := New(url, "").Run(t.Context(), dir, spec, func(string) {})
+	if !isStatus(err, http.StatusUnauthorized) {
+		t.Fatalf("without token: err = %v, want 401", err)
 	}
 }
 
