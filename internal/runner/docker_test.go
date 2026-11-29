@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -122,6 +123,20 @@ func TestDocker_CacheMountArgs(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(args, " "), "--volume /data/caches/shared/abc:/tmp/.cache") {
 		t.Errorf("args = %v, want the cache volume", args)
+	}
+}
+
+func TestDocker_NetworkNone(t *testing.T) {
+	requireDocker(t)
+	s := spec(t.TempDir(), "sh", "-c", "ls /sys/class/net")
+	s.Network = service.NetworkNone
+	var logs strings.Builder
+	code, err := NewDocker(testOwner).Run(t.Context(), s, &logs)
+	if err != nil || code != 0 {
+		t.Fatalf("code = %d, err = %v, logs:\n%s", code, err, logs.String())
+	}
+	if got := strings.Fields(logs.String()); !slices.Equal(got, []string{"lo"}) {
+		t.Errorf("interfaces = %v, want only lo", got)
 	}
 }
 

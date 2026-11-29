@@ -31,6 +31,7 @@ type requeueSpec struct {
 	Memory       int64    `json:"memory,omitzero"`
 	CPUs         float64  `json:"cpus,omitzero"`
 	Artifacts    []string `json:"artifacts,omitempty"`
+	Network      string   `json:"network,omitempty"`
 }
 
 func (s *JobService) save(job *Job) error {
@@ -42,6 +43,7 @@ func (s *JobService) save(job *Job) error {
 			Memory:       job.spec.Memory,
 			CPUs:         job.spec.CPUs,
 			Artifacts:    job.artifactPaths,
+			Network:      job.spec.Network,
 		}
 	}
 	return writeFileJSON(s.statePath(job.ID), state)
@@ -118,6 +120,7 @@ func (s *JobService) requeue(job *Job, spec *requeueSpec) error {
 		CPUs:         spec.CPUs,
 		Caches:       job.Caches,
 		Artifacts:    spec.Artifacts,
+		Network:      spec.Network,
 	}
 	filesDir, err := s.workspaces.Acquire(req.WorkspaceID, req.ExpectedHash)
 	if err != nil {

@@ -139,6 +139,7 @@ func TestJob_RunSpec(t *testing.T) {
 	env := newJobEnv(t, exitWith(0, nil, ""))
 	req := env.request()
 	req.Memory = 1 << 30
+	req.Network = NetworkNone
 
 	job, err := env.jobs.Submit(req)
 	if err != nil {
@@ -155,6 +156,9 @@ func TestJob_RunSpec(t *testing.T) {
 	}
 	if spec.Timeout != DefaultJobLimits.DefaultTimeout || spec.Memory != 1<<30 {
 		t.Errorf("timeout/memory = %s/%d", spec.Timeout, spec.Memory)
+	}
+	if spec.Network != NetworkNone {
+		t.Errorf("network = %q, want none", spec.Network)
 	}
 }
 
@@ -293,6 +297,7 @@ func TestJob_SubmitRejects(t *testing.T) {
 		{"no command", func(r *JobRequest) { r.Command = nil }, ErrInvalidInput},
 		{"timeout too long", func(r *JobRequest) { r.Timeout = 2 * time.Hour }, ErrInvalidInput},
 		{"negative memory", func(r *JobRequest) { r.Memory = -1 }, ErrInvalidInput},
+		{"host network", func(r *JobRequest) { r.Network = "host" }, ErrInvalidInput},
 		{"unknown workspace", func(r *JobRequest) { r.WorkspaceID = uuid.NewV7() }, ErrNotFound},
 	}
 	for _, tt := range tests {

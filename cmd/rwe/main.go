@@ -21,9 +21,10 @@ func init() {
 
 const usage = `usage:
   rwe mcp                                     serve MCP over stdio
-  rwe run [-i IMAGE] [-t SECONDS] [-a PATH]... -- CMD...
+  rwe run [-i IMAGE] [-t SECONDS] [-a PATH]... [--network none] -- CMD...
                                               sync the current dir and run CMD remotely;
-                                              -a brings PATH back to .rwe/artifacts/<job>/
+                                              -a brings PATH back to .rwe/artifacts/<job>/;
+                                              --network none runs it without network access
   rwe stats [-n RUNS]                         show the last RUNS runs (default 20) from .rwe/runs.jsonl
   rwe version`
 
@@ -77,6 +78,7 @@ func runCmd(ctx context.Context, cfg config, args []string) (int, error) {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	image := fs.String("i", cfg.Image, "container image")
 	timeout := fs.Int("t", 0, "timeout in seconds (0 = server default)")
+	network := fs.String("network", "", `"none" runs the job without network access`)
 	var artifacts []string
 	fs.Func("a", "workspace path to bring back, repeatable; replaces artifacts in .rwe.json", func(p string) error {
 		artifacts = append(artifacts, p)
@@ -92,7 +94,7 @@ func runCmd(ctx context.Context, cfg config, args []string) (int, error) {
 	}
 
 	c := client.New(cfg.Server)
-	spec := client.JobSpec{Image: *image, Command: fs.Args(), TimeoutSeconds: *timeout, Caches: cfg.Caches, Artifacts: artifacts}
+	spec := client.JobSpec{Image: *image, Command: fs.Args(), TimeoutSeconds: *timeout, Caches: cfg.Caches, Artifacts: artifacts, Network: *network}
 	job, rec, err := c.Run(ctx, cfg.dir, spec, func(line string) {
 		fmt.Println(line)
 	})

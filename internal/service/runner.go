@@ -15,7 +15,10 @@ type RunSpec struct {
 	Memory   int64
 	CPUs     float64
 	Caches   []CacheMount
+	Network  string
 }
+
+const NetworkNone = "none"
 
 type Runner interface {
 	Run(ctx context.Context, spec RunSpec, logs io.Writer) (exitCode int, err error)

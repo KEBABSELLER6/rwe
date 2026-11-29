@@ -42,6 +42,7 @@ type JobRequest struct {
 	CPUs         float64
 	Caches       []string
 	Artifacts    []string
+	Network      string
 }
 
 type Job struct {
@@ -205,6 +206,8 @@ func (s *JobService) validate(req *JobRequest) error {
 		return fmt.Errorf("%w: limits must not be negative", ErrInvalidInput)
 	case s.limits.MaxMemory > 0 && req.Memory > s.limits.MaxMemory:
 		return fmt.Errorf("%w: memory must not exceed %d bytes", ErrInvalidInput, s.limits.MaxMemory)
+	case req.Network != "" && req.Network != NetworkNone:
+		return fmt.Errorf("%w: network must be empty or %q", ErrInvalidInput, NetworkNone)
 	}
 	if err := validateCaches(req.Caches); err != nil {
 		return err
@@ -266,6 +269,7 @@ func (s *JobService) prepare(job *Job, req JobRequest, filesDir string) {
 		Memory:   req.Memory,
 		CPUs:     req.CPUs,
 		Caches:   s.cacheMounts(req.WorkspaceID, req.Caches),
+		Network:  req.Network,
 	}
 }
 

@@ -114,6 +114,9 @@ func runArgs(spec service.RunSpec, owner string) ([]string, error) {
 	if spec.CPUs > 0 {
 		args = append(args, "--cpus", strconv.FormatFloat(spec.CPUs, 'f', -1, 64))
 	}
+	if spec.Network != "" {
+		args = append(args, "--network", spec.Network)
+	}
 	args = append(args, spec.Image)
 	return append(args, spec.Command...), nil
 }

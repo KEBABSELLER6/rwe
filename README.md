@@ -77,7 +77,8 @@ restart your agent's MCP server so it picks up the new binary.
   machine; rwe only runs the commands it asks for.
 - **Not a CI system.** No pipelines, triggers, caching or history. It's a fast "does this pass?" loop.
 - **Not a security boundary.** Containers run as the server's user with `no-new-privileges` and a
-  pids limit, and they _have network access_. Treat a job as code running on the box.
+  pids limit, and they _have network access_ unless the job asks for none (`rwe run --network none`,
+  or `network: "none"` in the MCP `run` tool). Treat a job as code running on the box.
 - **No authentication.** Anyone who can reach the port can run containers on the box. Keep it on a
   private network you control (LAN, Tailscale, …) and firewall it there. Auth is yours to add in front.
 - **Docker only**, no Docker-in-Docker.
@@ -93,6 +94,7 @@ Works today:
 - Run history in `.rwe/runs.jsonl`, shown by `rwe stats` and the MCP `stats` tool
 - User and project config files, env overrides
 - Cache directories kept between jobs (`caches` in `.rwe.json`); see [BENCHMARKS.md](BENCHMARKS.md)
+- No network for a job on request: `rwe run --network none` or the MCP `run` tool's `network` argument
 - Artifacts: files a job leaves behind, downloaded to `.rwe/artifacts/<job>/` (`artifacts` in `.rwe.json`, `rwe run -a`, or the MCP `run` tool); see [examples/](examples/#artifacts)
 - Cleanup on the box: old job logs, workspaces, shared caches and artifacts are deleted after a configurable time, and oversized artifacts are dropped; `0` turns each off. See [examples/](examples/#config-precedence)
 
