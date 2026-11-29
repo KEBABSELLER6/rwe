@@ -109,22 +109,28 @@ Known limits:
 On a Linux box with Docker and systemd, using the files in [`deploy/`](deploy/):
 
 ```sh
-sudo useradd --system --groups docker --home-dir /var/lib/rwe --create-home rwe
+sudo useradd --system --groups docker --home-dir /var/lib/rwe --no-create-home --shell /usr/sbin/nologin rwe
 sudo install -m 755 rwe-server-linux-amd64 /usr/local/bin/rwe-server   # checked as in Install
 sudo install -D -m 644 deploy/server.env /etc/rwe/server.env
 sudo install -m 644 deploy/rwe.service /etc/systemd/system/rwe.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now rwe
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8999/jobs/healthcheck   # 400: rwe answers
 ```
 
-- `rwe` is a system user that owns `/var/lib/rwe` (`RWE_DATA`) and can use Docker. Membership in the
-  `docker` group is root-equivalent on the box; see [What it is not](#what-it-is-not).
-- Edit `/etc/rwe/server.env` for the address, data directory, job memory cap and retention times
+- `rwe` is a system user; jobs run as its uid. It needs the `docker` group, which is root-equivalent
+  on the box; see [What it is not](#what-it-is-not). systemd creates `/var/lib/rwe` (`RWE_DATA`) for it.
+- Edit `/etc/rwe/server.env` for the address, job memory cap and retention times
   (all settings: [examples/](examples/#config-precedence)), then `sudo systemctl restart rwe`.
 - Logs: `journalctl -u rwe -f`. From your machine, `rwe run -i busybox -- true` checks the whole path.
 - Upgrade: install the new `rwe-server` over the old one and restart. Queued jobs are queued again;
   running ones end with `error`, so restart between jobs.
-- Keep port 8999 reachable from your network only, e.g. `sudo ufw allow from 192.168.1.0/24 to any port 8999`.
+- rwe has no authentication, so only your network should reach it. Either firewall the port
+  (`sudo ufw allow from 192.168.1.0/24 to any port 8999`) or bind `RWE_ADDR` to an address only a
+  reverse proxy reaches and let the proxy add TLS and an IP allowlist. [`deploy/traefik.yml`](deploy/traefik.yml)
+  is a Traefik file-provider route for that, with rwe on the Docker bridge gateway (`172.18.0.1:8999`)
+  and a Tailscale allowlist. Log streaming is plain SSE and passes through as is. The client then
+  uses `{"server": "https://rwe.example.com"}`.
 
 ## Development
 
