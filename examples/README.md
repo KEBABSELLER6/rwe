@@ -9,7 +9,6 @@ The files here are the parts that differ per machine or per project.
 | [`config.json`](config.json) | `~/.config/rwe/config.json` | Which server to talk to |
 | [`.mcp.json`](.mcp.json) | `<project>/.mcp.json` | Registers `rwe mcp` with Claude Code for that project |
 | [`AGENTS.md`](AGENTS.md) | paste into `<project>/CLAUDE.md` or `AGENTS.md` | Tells the agent to verify remotely instead of locally |
-| [`server.env`](server.env) | `/etc/rwe/server.env` on the box | Server listen address and data directory |
 
 Per project you also want a `.rwe.json`, like the one at this repo's root:
 
@@ -21,7 +20,7 @@ See [Caches](#caches) for ready-made ones per stack.
 
 ## Setup
 
-1. Start the server on the box (needs Docker): a release's `rwe-server-linux-<arch>`, or `make build` and `bin/server`.
+1. Start the server on the box (needs Docker), see [Running the server](../README.md#running-the-server).
 2. Install the client on your machine from a release, see [Install](../README.md#install), or `go install ./cmd/rwe` from this repo.
 3. Write `~/.config/rwe/config.json` with the server address.
 4. Check it by verifying this repo: `rwe run -- make test` (exit code is the job's).
@@ -47,8 +46,8 @@ the workspace.
 `RWE_ARTIFACT_RETENTION` (or `-artifact-retention`, default `24h`) deletes a job's artifacts that long
 after it finished. `RWE_ARTIFACT_MAX_SIZE` (or `-artifact-max-size`, default `256m`) drops a job's
 artifacts when together they are larger; the job's status is unaffected. `0` turns either off.
-Under systemd, load the env file with
-`EnvironmentFile=/etc/rwe/server.env`; `systemctl restart rwe` picks up changes.
+Under systemd, [`deploy/rwe.service`](../deploy/rwe.service) loads them from `/etc/rwe/server.env`
+([`deploy/server.env`](../deploy/server.env)); `systemctl restart rwe` picks up changes.
 
 ## Caches
 

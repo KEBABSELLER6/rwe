@@ -1,0 +1,15 @@
+[Unit]
+Description=rwe server
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+User=rwe
+Group=rwe
+EnvironmentFile=/etc/rwe/server.env
+ExecStart=/usr/local/bin/rwe-server
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -104,7 +104,27 @@ Known limits:
 - Artifacts: only regular files and directories come back, no symlinks. Globs are one level deep (`*`, `?`, `[a-z]`), no `**`. Locally only the latest job's artifacts are kept.
 - Caches have no size cap.
 
-Planned: deployment notes.
+## Running the server
+
+On a Linux box with Docker and systemd, using the files in [`deploy/`](deploy/):
+
+```sh
+sudo useradd --system --groups docker --home-dir /var/lib/rwe --create-home rwe
+sudo install -m 755 rwe-server-linux-amd64 /usr/local/bin/rwe-server   # checked as in Install
+sudo install -D -m 644 deploy/server.env /etc/rwe/server.env
+sudo install -m 644 deploy/rwe.service /etc/systemd/system/rwe.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now rwe
+```
+
+- `rwe` is a system user that owns `/var/lib/rwe` (`RWE_DATA`) and can use Docker. Membership in the
+  `docker` group is root-equivalent on the box; see [What it is not](#what-it-is-not).
+- Edit `/etc/rwe/server.env` for the address, data directory, job memory cap and retention times
+  (all settings: [examples/](examples/#config-precedence)), then `sudo systemctl restart rwe`.
+- Logs: `journalctl -u rwe -f`. From your machine, `rwe run -i busybox -- true` checks the whole path.
+- Upgrade: install the new `rwe-server` over the old one and restart. Queued jobs are queued again;
+  running ones end with `error`, so restart between jobs.
+- Keep port 8999 reachable from your network only, e.g. `sudo ufw allow from 192.168.1.0/24 to any port 8999`.
 
 ## Development
 
