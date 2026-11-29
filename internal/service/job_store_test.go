@@ -71,6 +71,7 @@ func TestJobStore_QueuedJobIsRequeued(t *testing.T) {
 	req.CPUs = 1.5
 	req.Caches = []string{"/tmp/.cache"}
 	req.Artifacts = []string{"out.txt"}
+	req.Network = NetworkNone
 	job, err := before.Submit(req)
 	if err != nil {
 		t.Fatal(err)

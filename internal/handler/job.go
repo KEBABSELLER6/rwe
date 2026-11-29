@@ -30,6 +30,7 @@ type JobRequest struct {
 	CPUs           float64  `json:"cpus"`
 	Caches         []string `json:"caches"`
 	Artifacts      []string `json:"artifacts"`
+	Network        string   `json:"network"`
 }
 
 func (h *JobHandler) HandleSubmit(w http.ResponseWriter, r *http.Request) {
@@ -55,6 +56,7 @@ func (h *JobHandler) HandleSubmit(w http.ResponseWriter, r *http.Request) {
 		CPUs:         jr.CPUs,
 		Caches:       jr.Caches,
 		Artifacts:    jr.Artifacts,
+		Network:      jr.Network,
 	}
 
 	j, err := h.s.Submit(req)

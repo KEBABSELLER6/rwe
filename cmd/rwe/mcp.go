@@ -34,6 +34,10 @@ func serveMCP(ctx context.Context, cfg config) error {
 				"command":         map[string]any{"type": "string", "description": "Shell command, run with sh -c in the project root, e.g. \"make test\""},
 				"image":           map[string]any{"type": "string", "description": "Container image, defaults to " + cfg.Image},
 				"timeout_seconds": map[string]any{"type": "integer", "description": "Job timeout; omit for the server default"},
+				"network": map[string]any{
+					"type": "string", "enum": []string{"none"},
+					"description": "\"none\" runs the job without network access, e.g. to check that tests pass offline; omit for normal network access",
+				},
 				"artifacts": map[string]any{
 					"type": "array", "items": map[string]any{"type": "string"},
 					"description": "Files or directories (relative to the project root) to copy back after the job, e.g. [\"coverage.out\", \"dist\", \"reports/*.xml\"]; globs use * ? [a-z] within one path segment; replaces the artifacts list in .rwe.json",
@@ -47,6 +51,7 @@ func serveMCP(ctx context.Context, cfg config) error {
 				Image          string   `json:"image"`
 				TimeoutSeconds int      `json:"timeout_seconds"`
 				Artifacts      []string `json:"artifacts"`
+				Network        string   `json:"network"`
 			}
 			if err := json.Unmarshal(raw, &args); err != nil {
 				return "", err
@@ -62,7 +67,7 @@ func serveMCP(ctx context.Context, cfg config) error {
 			}
 
 			var tail lineTail
-			spec := client.JobSpec{Image: args.Image, Command: []string{"sh", "-c", args.Command}, TimeoutSeconds: args.TimeoutSeconds, Caches: cfg.Caches, Artifacts: args.Artifacts}
+			spec := client.JobSpec{Image: args.Image, Command: []string{"sh", "-c", args.Command}, TimeoutSeconds: args.TimeoutSeconds, Caches: cfg.Caches, Artifacts: args.Artifacts, Network: args.Network}
 			job, rec, err := c.Run(ctx, cfg.dir, spec, tail.add)
 			if err != nil {
 				saveRun(cfg.dir, rec, err)

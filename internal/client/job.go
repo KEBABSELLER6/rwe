@@ -28,6 +28,7 @@ type JobSpec struct {
 	TimeoutSeconds int      `json:"timeout_seconds,omitzero"`
 	Caches         []string `json:"caches,omitempty"`
 	Artifacts      []string `json:"artifacts,omitempty"`
+	Network        string   `json:"network,omitempty"`
 }
 
 type Job struct {
