@@ -132,6 +132,14 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8999/jobs/healthcheck 
 - Auth: put the same token in `"token"` of `~/.config/rwe/config.json` on your machine (or `RWE_TOKEN`);
   the CLI and `rwe mcp` send it as `Authorization: Bearer`. A `.rwe.json` with a token is an error,
   since project files get committed. An empty `RWE_TOKEN` turns auth off.
+- Private images: log in once as `rwe`, with `DOCKER_CONFIG` pointing inside its data dir
+  (the unit hides home dirs). Use a read-only token, e.g. `read:packages` for ghcr.io:
+  ```sh
+  sudo -u rwe mkdir -m 700 /var/lib/rwe/docker
+  sudo -u rwe env DOCKER_CONFIG=/var/lib/rwe/docker docker login ghcr.io -u <user>
+  ```
+  Then uncomment `DOCKER_CONFIG` in `/etc/rwe/server.env` and restart. Credentials stay on the box;
+  jobs don't mount that directory.
 - Even with a token, only your network should reach rwe. Either firewall the port
   (`sudo ufw allow from 192.168.1.0/24 to any port 8999`) or bind `RWE_ADDR` to an address only a
   reverse proxy reaches and let the proxy add TLS and an IP allowlist. [`deploy/traefik.yml`](deploy/traefik.yml)
