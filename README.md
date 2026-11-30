@@ -82,14 +82,14 @@ restart your agent's MCP server so it picks up the new binary.
 - **One shared token, no users.** With `RWE_TOKEN` set on the server, every request needs it; without
   it, anyone who can reach the port can run containers on the box. Over plain `http://` the token is
   sent in the clear, so keep rwe on a private network you control (LAN, Tailscale, …) or behind TLS.
-- **Docker only**, no Docker-in-Docker.
+- **Docker or rootless Podman**, no Docker-in-Docker.
 
 ## Current state
 
 Works today:
 
 - Workspace create and diff sync, deletions, hash-pinned jobs
-- Docker runner with timeout, memory and CPU limits, live log streaming
+- Docker or rootless Podman runner with timeout, memory and CPU limits, live log streaming
 - `rwe run` CLI with the job's exit code (124 timeout, 125 infrastructure error)
 - `rwe mcp` with `run`, `logs` and `stats` tools
 - Run history in `.rwe/runs.jsonl`, shown by `rwe stats` and the MCP `stats` tool
@@ -146,6 +146,31 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8999/jobs/healthcheck 
   is a Traefik file-provider route for that, with rwe on the Docker bridge gateway (`172.18.0.1:8999`)
   and a Tailscale allowlist. Log streaming is plain SSE and passes through as is. The client then
   uses `{"server": "https://rwe.example.com"}`.
+
+### With rootless Podman
+
+Jobs run under the `rwe` user's own Podman, so `rwe` needs no `docker` group and nothing on the box
+runs as root for it. Set up the user, then add the systemd drop-in [`deploy/podman.conf`](deploy/podman.conf):
+
+```sh
+sudo useradd --system --home-dir /var/lib/rwe --no-create-home --shell /usr/sbin/nologin rwe   # no docker group
+grep . /etc/subuid   # pick a 65536-id range after the last one
+sudo usermod --add-subuids 231072-296607 --add-subgids 231072-296607 rwe
+sudo loginctl enable-linger rwe   # keeps /run/user/$(id -u rwe) and rwe's cgroup across reboots
+sudo install -D -m 644 deploy/podman.conf /etc/systemd/system/rwe.service.d/podman.conf   # replace 999 with $(id -u rwe)
+```
+
+Set `RWE_ENGINE=podman` in `/etc/rwe/server.env`, then `sudo systemctl daemon-reload && sudo systemctl restart rwe`.
+
+- The drop-in turns off `NoNewPrivileges` for the server (Podman needs the setuid `newuidmap` to set up
+  rwe's user namespace) and hides home dirs except `/run/user/<uid>`. Jobs still get `no-new-privileges`.
+- Jobs see themselves as root; on the box that is the unprivileged `rwe` user, and files land owned by `rwe`.
+  Tools that refuse root (e.g. `initdb`) don't run, npm and pip print warnings.
+- A missing command exits 1 under Podman (its init logs `failed to exec pid1`), not 127 as under Docker.
+- Use full image names (`docker.io/library/node:26`): Podman resolves short names only through its alias list.
+- Images live in `/var/lib/rwe/.local/share/containers`, next to rwe's data.
+- Run Podman by hand as `rwe` from a directory it can read:
+  `cd /tmp && sudo -H -u rwe XDG_RUNTIME_DIR=/run/user/$(id -u rwe) podman images`.
 
 ## Development
 
