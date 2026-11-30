@@ -25,6 +25,8 @@ const usage = `usage:
                                               sync the current dir and run CMD remotely;
                                               -a brings PATH back to .rwe/artifacts/<job>/;
                                               --network none runs it without network access
+  rwe login                                   log in with the device flow of oidc_issuer
+  rwe logout                                  forget the stored login
   rwe stats [-n RUNS]                         show the last RUNS runs (default 20) from .rwe/runs.jsonl
   rwe version`
 
@@ -50,7 +52,7 @@ func dispatch(ctx context.Context, cmd string, args []string) (int, error) {
 	case "version":
 		fmt.Println(version)
 		return 0, nil
-	case "mcp", "run", "stats":
+	case "mcp", "run", "stats", "login", "logout":
 	default:
 		fmt.Fprintln(os.Stderr, usage)
 		return 2, nil
@@ -70,6 +72,10 @@ func dispatch(ctx context.Context, cmd string, args []string) (int, error) {
 		return 0, serveMCP(ctx, cfg)
 	case "stats":
 		return statsCmd(cfg, args)
+	case "login":
+		return 0, loginCmd(ctx, cfg)
+	case "logout":
+		return 0, logoutCmd()
 	}
 	return runCmd(ctx, cfg, args)
 }

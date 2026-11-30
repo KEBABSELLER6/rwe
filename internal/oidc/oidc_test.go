@@ -19,6 +19,18 @@ func fakeProvider(t *testing.T, docIssuerPath string) *httptest.Server {
 		fmt.Fprintf(w, `{"issuer":%q,"token_endpoint":"%s/token","userinfo_endpoint":"%s/userinfo","device_authorization_endpoint":"%s/device"}`,
 			srv.URL+docIssuerPath, srv.URL, srv.URL, srv.URL)
 	})
+	mux.HandleFunc("POST /device", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"device_code":"dev-1","user_code":"ABCD-EFGH","verification_uri":"%s/device","verification_uri_complete":"%s/device?code=ABCD-EFGH","interval":1}`, srv.URL, srv.URL)
+	})
+	mux.HandleFunc("POST /token", func(w http.ResponseWriter, r *http.Request) {
+		if r.FormValue("device_code") != "dev-1" || r.FormValue("client_id") != "rwe-cli" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"access_token":"member","refresh_token":"refresh-1","token_type":"Bearer","expires_in":300}`)
+	})
 	mux.HandleFunc("GET /userinfo", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Header.Get("Authorization") {

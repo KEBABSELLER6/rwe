@@ -18,6 +18,9 @@ type config struct {
 	Artifacts []string `json:"artifacts"`
 	Token     string   `json:"token"`
 
+	OIDCIssuer   string `json:"oidc_issuer"`
+	OIDCClientID string `json:"oidc_client_id"`
+
 	dir string
 }
 
@@ -75,6 +78,12 @@ func mergeFile(cfg *config, path string, allowToken bool) error {
 	}
 	if file.Token != "" {
 		cfg.Token = file.Token
+	}
+	if file.OIDCIssuer != "" {
+		cfg.OIDCIssuer = file.OIDCIssuer
+	}
+	if file.OIDCClientID != "" {
+		cfg.OIDCClientID = file.OIDCClientID
 	}
 	return nil
 }
