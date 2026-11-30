@@ -194,14 +194,15 @@ func TestDocker_CommandExitCodesDockerAlsoUses(t *testing.T) {
 	}
 }
 
-func TestDocker_MissingCommandIsExit127(t *testing.T) {
+func TestDocker_MissingCommandIsJobExit(t *testing.T) {
 	requireDocker(t)
 	s := spec(t.TempDir(), "/does-not-exist")
+	want := map[string]int{"docker": 127, "podman": 1}[testEngine]
 
 	var logs bytes.Buffer
 	code, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &logs)
-	if err != nil || code != 127 {
-		t.Fatalf("Run = %d, %v; want 127, nil like a shell\nlogs:\n%s", code, err, logs.String())
+	if err != nil || code != want {
+		t.Fatalf("Run = %d, %v; want %d, nil from the engine's init\nlogs:\n%s", code, err, want, logs.String())
 	}
 }
 
