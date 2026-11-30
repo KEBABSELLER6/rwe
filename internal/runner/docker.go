@@ -63,7 +63,7 @@ func (d *Docker) RemoveStale(ctx context.Context) (int, error) {
 }
 
 func (d *Docker) Run(ctx context.Context, spec service.RunSpec, logs io.Writer) (int, error) {
-	args, err := runArgs(spec, d.owner)
+	args, err := d.runArgs(spec)
 	if err != nil {
 		return -1, err
 	}
@@ -78,7 +78,7 @@ func (d *Docker) Run(ctx context.Context, spec service.RunSpec, logs io.Writer) 
 	cmd.Stdout = logs
 	cmd.Stderr = logs
 	if err := cmd.Start(); err != nil {
-		return -1, fmt.Errorf("start docker: %w", err)
+		return -1, fmt.Errorf("start %s: %w", d.binary, err)
 	}
 	defer d.remove(spec.Name)
 
@@ -95,7 +95,7 @@ func (d *Docker) Run(ctx context.Context, spec service.RunSpec, logs io.Writer) 
 	}
 }
 
-func runArgs(spec service.RunSpec, owner string) ([]string, error) {
+func (d *Docker) runArgs(spec service.RunSpec) ([]string, error) {
 	if spec.Name == "" || spec.Image == "" || len(spec.Command) == 0 {
 		return nil, errors.New("run spec needs a name, image and command")
 	}
@@ -107,14 +107,16 @@ func runArgs(spec service.RunSpec, owner string) ([]string, error) {
 	args := []string{
 		"run",
 		"--name", spec.Name,
-		"--label", ownerLabel + "=" + owner,
+		"--label", ownerLabel + "=" + d.owner,
 		"--init",
-		"--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
 		"--env", "HOME=/tmp",
 		"--security-opt", "no-new-privileges",
 		"--pids-limit", pidsLimit,
 		"--volume", filesDir + ":" + service.WorkspaceMount,
 		"--workdir", service.WorkspaceMount,
+	}
+	if d.binary != "podman" {
+		args = append(args, "--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()))
 	}
 	for _, c := range spec.Caches {
 		hostDir, err := filepath.Abs(c.HostDir)
@@ -148,7 +150,7 @@ func (d *Docker) exitCode(name string, err error) (int, error) {
 	if !dockerOwnCode(code) || d.ranToExit(name, code) {
 		return code, nil
 	}
-	return -1, fmt.Errorf("docker failed to run the container (exit %d), see job log", code)
+	return -1, fmt.Errorf("%s failed to run the container (exit %d), see job log", d.binary, code)
 }
 
 func dockerOwnCode(code int) bool {

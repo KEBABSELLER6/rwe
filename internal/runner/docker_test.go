@@ -2,6 +2,7 @@ package runner
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -18,17 +19,19 @@ import (
 )
 
 const (
-	testImage = "busybox:1.37"
+	testImage = "docker.io/library/busybox:1.37"
 	testOwner = "rwe-test"
 )
+
+var testEngine = cmp.Or(os.Getenv("RWE_TEST_ENGINE"), "docker")
 
 func requireDocker(t *testing.T) {
 	t.Helper()
 	if testing.Short() {
-		t.Skip("docker tests skipped in -short mode")
+		t.Skip("engine tests skipped in -short mode")
 	}
-	if err := exec.Command("docker", "info").Run(); err != nil {
-		t.Skipf("docker not available: %v", err)
+	if err := exec.Command(testEngine, "info").Run(); err != nil {
+		t.Skipf("%s not available: %v", testEngine, err)
 	}
 }
 
@@ -50,7 +53,7 @@ func TestDocker_RunsInWorkspace(t *testing.T) {
 	}
 
 	var logs bytes.Buffer
-	code, err := NewDocker("docker", testOwner).Run(t.Context(), spec(dir, "sh", "-c", "cat in.txt; echo oops >&2; echo built > out.txt"), &logs)
+	code, err := NewDocker(testEngine, testOwner).Run(t.Context(), spec(dir, "sh", "-c", "cat in.txt; echo oops >&2; echo built > out.txt"), &logs)
 	if err != nil {
 		t.Fatalf("Run: %v\nlogs:\n%s", err, logs.String())
 	}
@@ -73,7 +76,7 @@ func TestDocker_RunsInWorkspace(t *testing.T) {
 func TestDocker_ExitCode(t *testing.T) {
 	requireDocker(t)
 
-	code, err := NewDocker("docker", testOwner).Run(t.Context(), spec(t.TempDir(), "sh", "-c", "exit 3"), &bytes.Buffer{})
+	code, err := NewDocker(testEngine, testOwner).Run(t.Context(), spec(t.TempDir(), "sh", "-c", "exit 3"), &bytes.Buffer{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +91,7 @@ func TestDocker_TimeoutRemovesContainer(t *testing.T) {
 	s.Timeout = 3 * time.Second
 
 	start := time.Now()
-	_, err := NewDocker("docker", testOwner).Run(t.Context(), s, &bytes.Buffer{})
+	_, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &bytes.Buffer{})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want DeadlineExceeded", err)
 	}
@@ -96,7 +99,7 @@ func TestDocker_TimeoutRemovesContainer(t *testing.T) {
 		t.Errorf("timeout took %v", took)
 	}
 
-	out, _ := exec.Command("docker", "ps", "--all", "--quiet", "--filter", "name="+s.Name).Output()
+	out, _ := exec.Command(testEngine, "ps", "--all", "--quiet", "--filter", "name="+s.Name).Output()
 	if len(bytes.TrimSpace(out)) != 0 {
 		t.Errorf("container %s still exists", s.Name)
 	}
@@ -108,7 +111,7 @@ func TestDocker_BadImageIsError(t *testing.T) {
 	s.Image = "rwe-does-not-exist.invalid/nope:1"
 
 	var logs bytes.Buffer
-	_, err := NewDocker("docker", testOwner).Run(t.Context(), s, &logs)
+	_, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &logs)
 	if err == nil {
 		t.Fatalf("expected error for missing image, logs:\n%s", logs.String())
 	}
@@ -117,7 +120,7 @@ func TestDocker_BadImageIsError(t *testing.T) {
 func TestDocker_CacheMountArgs(t *testing.T) {
 	s := spec("files", "true")
 	s.Caches = []service.CacheMount{{HostDir: "/data/caches/shared/abc", Path: "/tmp/.cache"}}
-	args, err := runArgs(s, testOwner)
+	args, err := NewDocker("docker", testOwner).runArgs(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,12 +129,24 @@ func TestDocker_CacheMountArgs(t *testing.T) {
 	}
 }
 
+func TestDocker_UserFlagOnlyForDocker(t *testing.T) {
+	for engine, want := range map[string]bool{"docker": true, "podman": false} {
+		args, err := NewDocker(engine, testOwner).runArgs(spec("files", "true"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.Contains(args, "--user"); got != want {
+			t.Errorf("%s: --user in args = %v, want %v", engine, got, want)
+		}
+	}
+}
+
 func TestDocker_NetworkNone(t *testing.T) {
 	requireDocker(t)
 	s := spec(t.TempDir(), "sh", "-c", "ls /sys/class/net")
 	s.Network = service.NetworkNone
 	var logs strings.Builder
-	code, err := NewDocker("docker", testOwner).Run(t.Context(), s, &logs)
+	code, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &logs)
 	if err != nil || code != 0 {
 		t.Fatalf("code = %d, err = %v, logs:\n%s", code, err, logs.String())
 	}
@@ -153,7 +168,7 @@ func TestDocker_CachesAreWritableAndKept(t *testing.T) {
 	}
 
 	var logs bytes.Buffer
-	if code, err := NewDocker("docker", testOwner).Run(t.Context(), s, &logs); err != nil || code != 0 {
+	if code, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &logs); err != nil || code != 0 {
 		t.Fatalf("Run = %d, %v\nlogs:\n%s", code, err, logs.String())
 	}
 	for _, p := range []string{filepath.Join(shared, "x"), filepath.Join(inWorkspace, "y")} {
@@ -169,24 +184,25 @@ func TestDocker_CommandExitCodesDockerAlsoUses(t *testing.T) {
 		s := spec(t.TempDir(), "sh", "-c", fmt.Sprintf("exit %d", want))
 
 		var logs bytes.Buffer
-		code, err := NewDocker("docker", testOwner).Run(t.Context(), s, &logs)
+		code, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &logs)
 		if err != nil || code != want {
 			t.Errorf("Run = %d, %v; want %d, nil\nlogs:\n%s", code, err, want, logs.String())
 		}
-		if exec.Command("docker", "inspect", s.Name).Run() == nil {
+		if exec.Command(testEngine, "inspect", s.Name).Run() == nil {
 			t.Errorf("container %s still exists", s.Name)
 		}
 	}
 }
 
-func TestDocker_MissingCommandIsExit127(t *testing.T) {
+func TestDocker_MissingCommandIsJobExit(t *testing.T) {
 	requireDocker(t)
 	s := spec(t.TempDir(), "/does-not-exist")
+	want := map[string]int{"docker": 127, "podman": 1}[testEngine]
 
 	var logs bytes.Buffer
-	code, err := NewDocker("docker", testOwner).Run(t.Context(), s, &logs)
-	if err != nil || code != 127 {
-		t.Fatalf("Run = %d, %v; want 127, nil like a shell\nlogs:\n%s", code, err, logs.String())
+	code, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &logs)
+	if err != nil || code != want {
+		t.Fatalf("Run = %d, %v; want %d, nil from the engine's init\nlogs:\n%s", code, err, want, logs.String())
 	}
 }
 
@@ -199,11 +215,11 @@ func TestDocker_FailedStartIsError(t *testing.T) {
 	}
 
 	var logs bytes.Buffer
-	code, err := NewDocker("docker", testOwner).Run(t.Context(), s, &logs)
+	code, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &logs)
 	if err == nil {
 		t.Fatalf("Run = %d, nil; want an error for a container that cannot start\nlogs:\n%s", code, logs.String())
 	}
-	if exec.Command("docker", "inspect", s.Name).Run() == nil {
+	if exec.Command(testEngine, "inspect", s.Name).Run() == nil {
 		t.Errorf("container %s still exists", s.Name)
 	}
 }
@@ -213,31 +229,31 @@ func TestDocker_RemoveStaleRemovesOnlyOwnContainers(t *testing.T) {
 	owner, other := "rwe-test-"+uuid.NewV7().String(), "rwe-test-"+uuid.NewV7().String()
 	start := func(owner string) string {
 		t.Helper()
-		out, err := exec.Command("docker", "run", "--detach", "--label", ownerLabel+"="+owner, testImage, "sleep", "60").Output()
+		out, err := exec.Command(testEngine, "run", "--detach", "--label", ownerLabel+"="+owner, testImage, "sleep", "60").Output()
 		if err != nil {
 			t.Fatalf("start container: %v", err)
 		}
 		id := strings.TrimSpace(string(out))
-		t.Cleanup(func() { exec.Command("docker", "rm", "--force", id).Run() })
+		t.Cleanup(func() { exec.Command(testEngine, "rm", "--force", id).Run() })
 		return id
 	}
 	mine, theirs := start(owner), start(other)
 
-	removed, err := NewDocker("docker", owner).RemoveStale(t.Context())
+	removed, err := NewDocker(testEngine, owner).RemoveStale(t.Context())
 	if err != nil || removed != 1 {
 		t.Fatalf("RemoveStale = %d, %v; want 1, nil", removed, err)
 	}
-	if exec.Command("docker", "inspect", mine).Run() == nil {
+	if exec.Command(testEngine, "inspect", mine).Run() == nil {
 		t.Errorf("own container %s still exists", mine)
 	}
-	if err := exec.Command("docker", "inspect", theirs).Run(); err != nil {
+	if err := exec.Command(testEngine, "inspect", theirs).Run(); err != nil {
 		t.Errorf("other owner's container removed: %v", err)
 	}
 }
 
 func TestDocker_CheckPassesWithDocker(t *testing.T) {
 	requireDocker(t)
-	if err := NewDocker("docker", testOwner).Check(t.Context()); err != nil {
+	if err := NewDocker(testEngine, testOwner).Check(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }
