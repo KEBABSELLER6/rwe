@@ -24,12 +24,18 @@ func fakeProvider(t *testing.T, docIssuerPath string) *httptest.Server {
 		fmt.Fprintf(w, `{"device_code":"dev-1","user_code":"ABCD-EFGH","verification_uri":"%s/device","verification_uri_complete":"%s/device?code=ABCD-EFGH","interval":1}`, srv.URL, srv.URL)
 	})
 	mux.HandleFunc("POST /token", func(w http.ResponseWriter, r *http.Request) {
-		if r.FormValue("device_code") != "dev-1" || r.FormValue("client_id") != "rwe-cli" {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"access_token":"member","refresh_token":"refresh-1","token_type":"Bearer","expires_in":300}`)
+		switch {
+		case r.FormValue("client_id") != "rwe-cli":
+			w.WriteHeader(http.StatusBadRequest)
+		case r.FormValue("device_code") == "dev-1":
+			fmt.Fprint(w, `{"access_token":"member","refresh_token":"refresh-1","token_type":"Bearer","expires_in":300}`)
+		case r.FormValue("refresh_token") == "refresh-1":
+			fmt.Fprint(w, `{"access_token":"member-2","refresh_token":"refresh-2","token_type":"Bearer","expires_in":300}`)
+		default:
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"error":"invalid_grant"}`)
+		}
 	})
 	mux.HandleFunc("GET /userinfo", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

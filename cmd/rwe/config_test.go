@@ -127,3 +127,20 @@ func TestConfigOIDC(t *testing.T) {
 		t.Fatalf("issuer = %q, client = %q, err = %v", cfg.OIDCIssuer, cfg.OIDCClientID, err)
 	}
 }
+
+func TestTokenSourcePrecedence(t *testing.T) {
+	setup(t, "", "")
+	static, err := tokenSource(t.Context(), config{Token: "s3cret", OIDCIssuer: "https://auth.example.com/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if token, err := static.Token(); err != nil || token.AccessToken != "s3cret" {
+		t.Errorf("with a static token: %+v, %v; want the static token to win", token, err)
+	}
+	if src, err := tokenSource(t.Context(), config{OIDCIssuer: "https://auth.example.com/"}); err != nil || src == nil {
+		t.Errorf("with oidc_issuer: %v, %v; want a stored token source", src, err)
+	}
+	if src, err := tokenSource(t.Context(), config{}); err != nil || src != nil {
+		t.Errorf("without auth: %v, %v; want none", src, err)
+	}
+}

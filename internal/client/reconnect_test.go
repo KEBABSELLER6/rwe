@@ -19,7 +19,7 @@ func scriptedLogs(t *testing.T, responses ...func(w http.ResponseWriter)) (*Clie
 		responses[min(n, len(responses)-1)](w)
 	}))
 	t.Cleanup(srv.Close)
-	return New(srv.URL, ""), &calls
+	return New(srv.URL, nil), &calls
 }
 
 func logLines(lines ...string) func(w http.ResponseWriter) {

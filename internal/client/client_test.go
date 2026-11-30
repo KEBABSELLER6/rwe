@@ -18,6 +18,7 @@ import (
 
 	"github.com/KEBABSELLER6/rwe/internal/handler"
 	"github.com/KEBABSELLER6/rwe/internal/service"
+	"golang.org/x/oauth2"
 )
 
 type lsRunner struct{}
@@ -41,7 +42,7 @@ func newTestClient(t *testing.T) *Client {
 
 func newTestClientWith(t *testing.T, runner service.Runner) *Client {
 	t.Helper()
-	return New(newTestServerURL(t, runner, ""), "")
+	return New(newTestServerURL(t, runner, ""), nil)
 }
 
 func newTestServerURL(t *testing.T, runner service.Runner, token string) string {
@@ -102,10 +103,10 @@ func TestRunSendsToken(t *testing.T) {
 	writeFiles(t, dir, map[string]string{"a.txt": "a"})
 	spec := JobSpec{Image: "img", Command: []string{"ls"}}
 
-	if _, _, err := New(url, "s3cret").Run(t.Context(), dir, spec, func(string) {}); err != nil {
+	if _, _, err := New(url, oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "s3cret"})).Run(t.Context(), dir, spec, func(string) {}); err != nil {
 		t.Fatalf("with token: %v", err)
 	}
-	_, _, err := New(url, "").Run(t.Context(), dir, spec, func(string) {})
+	_, _, err := New(url, nil).Run(t.Context(), dir, spec, func(string) {})
 	if !isStatus(err, http.StatusUnauthorized) {
 		t.Fatalf("without token: err = %v, want 401", err)
 	}

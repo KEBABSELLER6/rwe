@@ -99,7 +99,11 @@ func runCmd(ctx context.Context, cfg config, args []string) (int, error) {
 		return 2, nil
 	}
 
-	c := client.New(cfg.Server, cfg.Token)
+	tokens, err := tokenSource(ctx, cfg)
+	if err != nil {
+		return 0, err
+	}
+	c := client.New(cfg.Server, tokens)
 	spec := client.JobSpec{Image: *image, Command: fs.Args(), TimeoutSeconds: *timeout, Caches: cfg.Caches, Artifacts: artifacts, Network: *network}
 	job, rec, err := c.Run(ctx, cfg.dir, spec, func(line string) {
 		fmt.Println(line)
