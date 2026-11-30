@@ -58,7 +58,7 @@ func newTestServerURL(t *testing.T, runner service.Runner, token string) string 
 	go jobs.Start(t.Context())
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	srv := httptest.NewServer(handler.RequireToken(token, handler.NewRouter(ws, jobs, logger)))
+	srv := httptest.NewServer(handler.RequireAuth(token, nil, handler.NewRouter(ws, jobs, logger)))
 	t.Cleanup(srv.Close)
 	return srv.URL
 }

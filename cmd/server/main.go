@@ -16,6 +16,7 @@ import (
 
 	"github.com/KEBABSELLER6/rwe/internal/buildinfo"
 	"github.com/KEBABSELLER6/rwe/internal/handler"
+	"github.com/KEBABSELLER6/rwe/internal/oidc"
 	"github.com/KEBABSELLER6/rwe/internal/runner"
 	"github.com/KEBABSELLER6/rwe/internal/service"
 )
@@ -38,8 +39,15 @@ func main() {
 	cacheRetention := flag.String("cache-retention", envOr("RWE_CACHE_RETENTION", service.DefaultJobLimits.CacheRetention.String()), "delete shared caches this long after the last job that used them, e.g. 168h; 0 keeps them (env RWE_CACHE_RETENTION)")
 	artifactRetention := flag.String("artifact-retention", envOr("RWE_ARTIFACT_RETENTION", service.DefaultJobLimits.ArtifactRetention.String()), "delete job artifacts this long after the job finished, e.g. 72h; 0 keeps them (env RWE_ARTIFACT_RETENTION)")
 	token := flag.String("token", os.Getenv("RWE_TOKEN"), "require Authorization: Bearer <token> on every request; empty means no auth (env RWE_TOKEN)")
+	oidcIssuer := flag.String("oidc-issuer", os.Getenv("RWE_OIDC_ISSUER"), "also accept OIDC access tokens from this issuer, checked at its userinfo endpoint (env RWE_OIDC_ISSUER)")
+	oidcGroup := flag.String("oidc-group", os.Getenv("RWE_OIDC_GROUP"), "group an OIDC user needs, required with -oidc-issuer (env RWE_OIDC_GROUP)")
 	artifactMaxSize := flag.String("artifact-max-size", envOr("RWE_ARTIFACT_MAX_SIZE", "256m"), "drop a job's artifacts when together they are larger, e.g. 1g; 0 means no limit (env RWE_ARTIFACT_MAX_SIZE)")
 	flag.Parse()
+
+	if *oidcIssuer != "" && *oidcGroup == "" {
+		slog.Error("RWE_OIDC_GROUP is required with RWE_OIDC_ISSUER")
+		os.Exit(2)
+	}
 
 	if *engine != "docker" && *engine != "podman" {
 		slog.Error("invalid engine, want docker or podman", "value", *engine)
@@ -76,7 +84,7 @@ func main() {
 		os.Exit(2)
 	}
 
-	if err := run(*addr, *engine, *dataDir, *token, limits, retention); err != nil {
+	if err := run(*addr, *engine, *dataDir, *token, *oidcIssuer, *oidcGroup, limits, retention); err != nil {
 		slog.Error("application stopped", "err", err)
 		os.Exit(1)
 	}
@@ -89,11 +97,20 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
-func run(addr, engine, dataDir, token string, limits service.JobLimits, workspaceRetention time.Duration) error {
+func run(addr, engine, dataDir, token, oidcIssuer, oidcGroup string, limits service.JobLimits, workspaceRetention time.Duration) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
 	logger := slog.Default()
+
+	var checker handler.TokenChecker
+	if oidcIssuer != "" {
+		groups, err := oidc.NewGroupChecker(ctx, oidcIssuer, oidcGroup)
+		if err != nil {
+			return err
+		}
+		checker = groups
+	}
 
 	ws, err := service.NewWorkspaceService(filepath.Join(dataDir, "workspaces"), workspaceRetention)
 	if err != nil {
@@ -134,14 +151,14 @@ func run(addr, engine, dataDir, token string, limits service.JobLimits, workspac
 	}
 
 	srv := &http.Server{
-		Handler:           handler.RequireToken(token, handler.NewRouter(ws, jobs, logger)),
+		Handler:           handler.RequireAuth(token, checker, handler.NewRouter(ws, jobs, logger)),
 		ReadHeaderTimeout: 10 * time.Second,
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
-	logger.Info("server started", "version", version, "addr", ln.Addr().String(), "engine", engine, "data", dataDir, "auth", token != "", "job_memory", limits.MaxMemory, "log_retention", limits.LogRetention, "workspace_retention", workspaceRetention, "cache_retention", limits.CacheRetention, "artifact_retention", limits.ArtifactRetention, "artifact_max_size", limits.ArtifactMaxSize)
+	logger.Info("server started", "version", version, "addr", ln.Addr().String(), "engine", engine, "data", dataDir, "token_auth", token != "", "oidc_issuer", oidcIssuer, "oidc_group", oidcGroup, "job_memory", limits.MaxMemory, "log_retention", limits.LogRetention, "workspace_retention", workspaceRetention, "cache_retention", limits.CacheRetention, "artifact_retention", limits.ArtifactRetention, "artifact_max_size", limits.ArtifactMaxSize)
 
 	var runErr error
 	select {
