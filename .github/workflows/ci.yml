@@ -25,8 +25,8 @@ jobs:
       - run: make vet
       - run: make vulncheck
       - run: make test
-      - name: runner tests on podman
-        run: podman info && go test -race -count=1 -run TestDocker ./internal/runner/
+      - name: runner and e2e tests on podman
+        run: podman info && go test -race -count=1 -run TestDocker ./internal/runner/ && go test -race -count=1 ./e2e/
         env:
           RWE_TEST_ENGINE: podman
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0

@@ -3,6 +3,7 @@ package e2e
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -16,9 +17,10 @@ import (
 	"time"
 )
 
-const image = "busybox:1.37"
+const image = "docker.io/library/busybox:1.37"
 
 var (
+	engine    = cmp.Or(os.Getenv("RWE_TEST_ENGINE"), "docker")
 	buildOnce sync.Once
 	binDir    string
 	buildErr  error
@@ -29,8 +31,8 @@ func requireDocker(t *testing.T) {
 	if testing.Short() {
 		t.Skip("e2e tests skipped in -short mode")
 	}
-	if err := exec.Command("docker", "info").Run(); err != nil {
-		t.Skipf("docker not available: %v", err)
+	if err := exec.Command(engine, "info").Run(); err != nil {
+		t.Skipf("%s not available: %v", engine, err)
 	}
 }
 
@@ -41,7 +43,7 @@ func binaries(t *testing.T) string {
 		steps := [][]string{
 			{"go", "build", "-o", filepath.Join(binDir, "server"), "../cmd/server"},
 			{"go", "build", "-o", filepath.Join(binDir, "rwe"), "../cmd/rwe"},
-			{"docker", "pull", "--quiet", image},
+			{engine, "pull", "--quiet", image},
 		}
 		for _, step := range steps {
 			if buildErr != nil {
@@ -70,7 +72,7 @@ var startedAddr = regexp.MustCompile(`server started .*addr=(\S+)`)
 
 func startServer(t *testing.T) string {
 	t.Helper()
-	cmd := exec.Command(filepath.Join(binaries(t), "server"), "-addr", "127.0.0.1:0", "-data", t.TempDir())
+	cmd := exec.Command(filepath.Join(binaries(t), "server"), "-addr", "127.0.0.1:0", "-engine", engine, "-data", t.TempDir())
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
