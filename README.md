@@ -169,6 +169,10 @@ Set `RWE_ENGINE=podman` in `/etc/rwe/server.env`, then `sudo systemctl daemon-re
 - A missing command exits 1 under Podman (its init logs `failed to exec pid1`), not 127 as under Docker.
 - Use full image names (`docker.io/library/node:26`): Podman resolves short names only through its alias list.
 - Images live in `/var/lib/rwe/.local/share/containers`, next to rwe's data.
+- Private images: Podman ignores `DOCKER_CONFIG`, and its default login file under `/run/user` is gone
+  after a reboot. Log in to a file in the data dir and point `REGISTRY_AUTH_FILE` in
+  `/etc/rwe/server.env` at it:
+  `cd /tmp && sudo -H -u rwe XDG_RUNTIME_DIR=/run/user/$(id -u rwe) podman login --authfile /var/lib/rwe/containers/auth.json ghcr.io -u <user>`.
 - Run Podman by hand as `rwe` from a directory it can read:
   `cd /tmp && sudo -H -u rwe XDG_RUNTIME_DIR=/run/user/$(id -u rwe) podman images`.
 
