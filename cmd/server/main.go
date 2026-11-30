@@ -30,6 +30,7 @@ func init() {
 
 func main() {
 	addr := flag.String("addr", envOr("RWE_ADDR", ":8999"), "listen address (env RWE_ADDR)")
+	engine := flag.String("engine", envOr("RWE_ENGINE", "docker"), "container engine that runs jobs: docker or podman (env RWE_ENGINE)")
 	dataDir := flag.String("data", envOr("RWE_DATA", "local_data"), "directory for workspaces and job logs (env RWE_DATA)")
 	jobMemory := flag.String("job-memory", envOr("RWE_JOB_MEMORY", ""), "memory cap per job, e.g. 2g; also the default when a job sets none (env RWE_JOB_MEMORY)")
 	logRetention := flag.String("log-retention", envOr("RWE_LOG_RETENTION", service.DefaultJobLimits.LogRetention.String()), "delete job logs this long after the job finished, e.g. 72h; 0 keeps them (env RWE_LOG_RETENTION)")
@@ -39,6 +40,11 @@ func main() {
 	token := flag.String("token", os.Getenv("RWE_TOKEN"), "require Authorization: Bearer <token> on every request; empty means no auth (env RWE_TOKEN)")
 	artifactMaxSize := flag.String("artifact-max-size", envOr("RWE_ARTIFACT_MAX_SIZE", "256m"), "drop a job's artifacts when together they are larger, e.g. 1g; 0 means no limit (env RWE_ARTIFACT_MAX_SIZE)")
 	flag.Parse()
+
+	if *engine != "docker" && *engine != "podman" {
+		slog.Error("invalid engine, want docker or podman", "value", *engine)
+		os.Exit(2)
+	}
 
 	limits := service.DefaultJobLimits
 	var err error
@@ -70,7 +76,7 @@ func main() {
 		os.Exit(2)
 	}
 
-	if err := run(*addr, *dataDir, *token, limits, retention); err != nil {
+	if err := run(*addr, *engine, *dataDir, *token, limits, retention); err != nil {
 		slog.Error("application stopped", "err", err)
 		os.Exit(1)
 	}
@@ -83,7 +89,7 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
-func run(addr, dataDir, token string, limits service.JobLimits, workspaceRetention time.Duration) error {
+func run(addr, engine, dataDir, token string, limits service.JobLimits, workspaceRetention time.Duration) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -97,7 +103,10 @@ func run(addr, dataDir, token string, limits service.JobLimits, workspaceRetenti
 	if err != nil {
 		return fmt.Errorf("resolve data dir: %w", err)
 	}
-	docker := runner.NewDocker(owner)
+	docker := runner.NewDocker(engine, owner)
+	if err := docker.Check(ctx); err != nil {
+		return fmt.Errorf("check container engine: %w", err)
+	}
 	if removed, err := docker.RemoveStale(ctx); err != nil {
 		logger.Warn("remove containers left by a previous run", "err", err)
 	} else if removed > 0 {
@@ -132,7 +141,7 @@ func run(addr, dataDir, token string, limits service.JobLimits, workspaceRetenti
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
-	logger.Info("server started", "version", version, "addr", ln.Addr().String(), "data", dataDir, "auth", token != "", "job_memory", limits.MaxMemory, "log_retention", limits.LogRetention, "workspace_retention", workspaceRetention, "cache_retention", limits.CacheRetention, "artifact_retention", limits.ArtifactRetention, "artifact_max_size", limits.ArtifactMaxSize)
+	logger.Info("server started", "version", version, "addr", ln.Addr().String(), "engine", engine, "data", dataDir, "auth", token != "", "job_memory", limits.MaxMemory, "log_retention", limits.LogRetention, "workspace_retention", workspaceRetention, "cache_retention", limits.CacheRetention, "artifact_retention", limits.ArtifactRetention, "artifact_max_size", limits.ArtifactMaxSize)
 
 	var runErr error
 	select {
