@@ -8,23 +8,24 @@ import (
 	"testing"
 )
 
-func fakeProvider(t *testing.T, issuerPath string) *httptest.Server {
+const issuerPath = "/application/o/rwe/"
+
+func fakeProvider(t *testing.T, docIssuerPath string) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	mux.HandleFunc("GET /application/o/rwe/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET "+issuerPath+".well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, `{"issuer":%q,"token_endpoint":"%s/token","userinfo_endpoint":"%s/userinfo","device_authorization_endpoint":"%s/device"}`,
-			srv.URL+issuerPath, srv.URL, srv.URL, srv.URL)
+			srv.URL+docIssuerPath, srv.URL, srv.URL, srv.URL)
 	})
 	mux.HandleFunc("GET /userinfo", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
 		switch r.Header.Get("Authorization") {
 		case "Bearer member":
-			fmt.Fprint(w, `{"email":"a@example.com","groups":["other","rwe_users"]}`)
+			fmt.Fprint(w, `{"sub":"a","groups":["other","rwe_users"]}`)
 		case "Bearer outsider":
-			fmt.Fprint(w, `{"email":"b@example.com","groups":["other"]}`)
-		case "Bearer broken":
-			w.WriteHeader(http.StatusBadGateway)
+			fmt.Fprint(w, `{"sub":"b","groups":["other"]}`)
 		default:
 			w.WriteHeader(http.StatusUnauthorized)
 		}
@@ -32,27 +33,19 @@ func fakeProvider(t *testing.T, issuerPath string) *httptest.Server {
 	return srv
 }
 
-func TestDiscover(t *testing.T) {
-	srv := fakeProvider(t, "/application/o/rwe/")
-	p, err := Discover(t.Context(), srv.URL+"/application/o/rwe")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if p.UserInfo != srv.URL+"/userinfo" || p.Token != srv.URL+"/token" || p.DeviceAuthorization != srv.URL+"/device" {
-		t.Errorf("provider = %+v", p)
-	}
-}
-
-func TestDiscoverRejectsOtherIssuer(t *testing.T) {
+func TestNewGroupCheckerRejectsOtherIssuer(t *testing.T) {
 	srv := fakeProvider(t, "/application/o/other/")
-	if _, err := Discover(t.Context(), srv.URL+"/application/o/rwe/"); err == nil {
+	if _, err := NewGroupChecker(t.Context(), srv.URL+issuerPath, "rwe_users"); err == nil {
 		t.Fatal("want an error for a document of another issuer")
 	}
 }
 
 func TestGroupChecker(t *testing.T) {
-	srv := fakeProvider(t, "/application/o/rwe/")
-	c := GroupChecker{UserInfoURL: srv.URL + "/userinfo", Group: "rwe_users"}
+	srv := fakeProvider(t, issuerPath)
+	c, err := NewGroupChecker(t.Context(), srv.URL+issuerPath, "rwe_users")
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	tests := []struct {
 		token string
@@ -68,8 +61,9 @@ func TestGroupChecker(t *testing.T) {
 		}
 	}
 
-	err := c.Check(t.Context(), "broken")
+	srv.Close()
+	err = c.Check(t.Context(), "member")
 	if err == nil || errors.Is(err, ErrInvalidToken) || errors.Is(err, ErrMissingGroup) {
-		t.Errorf("Check(broken) = %v, want a provider error", err)
+		t.Errorf("Check with the provider down = %v, want an unavailable error", err)
 	}
 }

@@ -105,11 +105,11 @@ func run(addr, engine, dataDir, token, oidcIssuer, oidcGroup string, limits serv
 
 	var checker handler.TokenChecker
 	if oidcIssuer != "" {
-		provider, err := oidc.Discover(ctx, oidcIssuer)
+		groups, err := oidc.NewGroupChecker(ctx, oidcIssuer, oidcGroup)
 		if err != nil {
 			return err
 		}
-		checker = oidc.GroupChecker{UserInfoURL: provider.UserInfo, Group: oidcGroup}
+		checker = groups
 	}
 
 	ws, err := service.NewWorkspaceService(filepath.Join(dataDir, "workspaces"), workspaceRetention)
