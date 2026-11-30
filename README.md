@@ -79,9 +79,10 @@ restart your agent's MCP server so it picks up the new binary.
 - **Not a security boundary.** Containers run as the server's user with `no-new-privileges` and a
   pids limit, and they _have network access_ unless the job asks for none (`rwe run --network none`,
   or `network: "none"` in the MCP `run` tool). Treat a job as code running on the box.
-- **One shared token, no users.** With `RWE_TOKEN` set on the server, every request needs it; without
-  it, anyone who can reach the port can run containers on the box. Over plain `http://` the token is
-  sent in the clear, so keep rwe on a private network you control (LAN, Tailscale, …) or behind TLS.
+- **Simple auth.** A shared token (`RWE_TOKEN`) and/or OAuth2 device-code login against an OIDC
+  provider, with one required group; no per-user permissions. Without either, anyone who can reach the
+  port can run containers on the box. Over plain `http://` tokens are sent in the clear, so keep rwe on
+  a private network you control (LAN, Tailscale, …) or behind TLS.
 - **Docker or rootless Podman**, no Docker-in-Docker.
 
 ## Current state
@@ -94,6 +95,7 @@ Works today:
 - `rwe mcp` with `run`, `logs` and `stats` tools
 - Run history in `.rwe/runs.jsonl`, shown by `rwe stats` and the MCP `stats` tool
 - User and project config files, env overrides
+- Auth: shared token and/or OAuth2 device-code login (`rwe login`, OIDC issuer + required group)
 - Cache directories kept between jobs (`caches` in `.rwe.json`); see [BENCHMARKS.md](BENCHMARKS.md)
 - No network for a job on request: `rwe run --network none` or the MCP `run` tool's `network` argument
 - Artifacts: files a job leaves behind, downloaded to `.rwe/artifacts/<job>/` (`artifacts` in `.rwe.json`, `rwe run -a`, or the MCP `run` tool); see [examples/](examples/#artifacts)
@@ -129,9 +131,17 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8999/jobs/healthcheck 
 - Logs: `journalctl -u rwe -f`. From your machine, `rwe run -i busybox -- true` checks the whole path.
 - Upgrade: install the new `rwe-server` over the old one and restart. Queued jobs are queued again;
   running ones end with `error`, so restart between jobs.
-- Auth: put the same token in `"token"` of `~/.config/rwe/config.json` on your machine (or `RWE_TOKEN`);
-  the CLI and `rwe mcp` send it as `Authorization: Bearer`. A `.rwe.json` with a token is an error,
-  since project files get committed. An empty `RWE_TOKEN` turns auth off.
+- Auth with a shared token: put the same token in `"token"` of `~/.config/rwe/config.json` on your machine
+  (or `RWE_TOKEN`); the CLI and `rwe mcp` send it as `Authorization: Bearer`. A `.rwe.json` with a token
+  is an error, since project files get committed. An empty `RWE_TOKEN` turns auth off.
+- Auth with OAuth2 device code: set `RWE_OIDC_ISSUER` (exactly as the provider names it, usually with a
+  trailing `/`) and `RWE_OIDC_GROUP` on the server. It reads the issuer's discovery document at startup
+  and accepts access tokens whose userinfo `groups` include that group (401 invalid, 403 missing group).
+  On your machine add `"oidc_issuer"` and `"oidc_client_id"` (a public client with the device code
+  grant) to `~/.config/rwe/config.json`, then `rwe login`: it shows a URL and a code to confirm in the
+  browser, and stores the token in the OS keyring, or in `~/.config/rwe/token.json` (mode 600) without
+  one. `rwe run` and `rwe mcp` refresh it on their own; `rwe logout` forgets it. A static token, when
+  set, wins over the login, so CI and headless machines can keep using `RWE_TOKEN`.
 - Private images: log in once as `rwe`, with `DOCKER_CONFIG` pointing inside its data dir
   (the unit hides home dirs). Use a read-only token, e.g. `read:packages` for ghcr.io:
   ```sh
