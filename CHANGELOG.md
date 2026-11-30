@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.0](https://github.com/KEBABSELLER6/rwe/compare/v0.8.0...v0.9.0) (2026-11-30)
+
+
+### Features
+
+* accept OIDC access tokens next to the static token ([#68](https://github.com/KEBABSELLER6/rwe/issues/68)) ([b8c55ae](https://github.com/KEBABSELLER6/rwe/commit/b8c55ae71ff5a9fcf387df14a85a561bfa50aeb7))
+* choose the container engine with RWE_ENGINE ([#62](https://github.com/KEBABSELLER6/rwe/issues/62)) ([6f31efd](https://github.com/KEBABSELLER6/rwe/commit/6f31efd2b40c8d3d0544e41ad331824d769ad15d))
+* run jobs under rootless podman ([#64](https://github.com/KEBABSELLER6/rwe/issues/64)) ([acf3979](https://github.com/KEBABSELLER6/rwe/commit/acf39794dad7a2242930702403faba2e21b3fa59))
+* rwe login and logout with the OIDC device flow ([#69](https://github.com/KEBABSELLER6/rwe/issues/69)) ([18fc231](https://github.com/KEBABSELLER6/rwe/commit/18fc2318941952f45373d234d8b0f4fce032700f))
+* send the stored OIDC token from rwe run and rwe mcp ([#70](https://github.com/KEBABSELLER6/rwe/issues/70)) ([30f1d51](https://github.com/KEBABSELLER6/rwe/commit/30f1d51556f23b7576607fe232d2aa7fed42700e))
+
 ## [0.8.0](https://github.com/KEBABSELLER6/rwe/compare/v0.7.0...v0.8.0) (2026-11-29)
 
 
