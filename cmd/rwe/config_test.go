@@ -119,3 +119,11 @@ func TestConfigRejectsTokenInProject(t *testing.T) {
 		t.Fatalf("err = %v, want a token error", err)
 	}
 }
+
+func TestConfigOIDC(t *testing.T) {
+	dir := setup(t, `{"oidc_issuer": "https://auth.example.com/application/o/rwe/", "oidc_client_id": "rwe-cli"}`, "")
+	cfg, err := loadConfig(dir)
+	if err != nil || cfg.OIDCIssuer != "https://auth.example.com/application/o/rwe/" || cfg.OIDCClientID != "rwe-cli" {
+		t.Fatalf("issuer = %q, client = %q, err = %v", cfg.OIDCIssuer, cfg.OIDCClientID, err)
+	}
+}
