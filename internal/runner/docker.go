@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -20,6 +21,7 @@ import (
 const (
 	pidsLimit     = "1024"
 	removeTimeout = 30 * time.Second
+	checkTimeout  = 10 * time.Second
 	ownerLabel    = "rwe.owner"
 )
 
@@ -28,8 +30,21 @@ type Docker struct {
 	owner  string
 }
 
-func NewDocker(owner string) *Docker {
-	return &Docker{binary: "docker", owner: owner}
+func NewDocker(binary, owner string) *Docker {
+	return &Docker{binary: binary, owner: owner}
+}
+
+func (d *Docker) Check(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, d.binary, "version").CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	if out = bytes.TrimSpace(out); len(out) > 0 {
+		return fmt.Errorf("%s version: %w: %s", d.binary, err, out)
+	}
+	return fmt.Errorf("%s version: %w", d.binary, err)
 }
 
 func (d *Docker) RemoveStale(ctx context.Context) (int, error) {
