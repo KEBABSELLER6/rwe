@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"golang.org/x/oauth2"
 )
 
 type Client struct {
@@ -15,23 +17,12 @@ type Client struct {
 	http    *http.Client
 }
 
-func New(baseURL, token string) *Client {
+func New(baseURL string, tokens oauth2.TokenSource) *Client {
 	hc := &http.Client{}
-	if token != "" {
-		hc.Transport = bearerTransport{token: token, base: http.DefaultTransport}
+	if tokens != nil {
+		hc.Transport = &oauth2.Transport{Source: tokens, Base: http.DefaultTransport}
 	}
 	return &Client{baseURL: strings.TrimSuffix(baseURL, "/"), http: hc}
-}
-
-type bearerTransport struct {
-	token string
-	base  http.RoundTripper
-}
-
-func (t bearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	req = req.Clone(req.Context())
-	req.Header.Set("Authorization", "Bearer "+t.token)
-	return t.base.RoundTrip(req)
 }
 
 type APIError struct {

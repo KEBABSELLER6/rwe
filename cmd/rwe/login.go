@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/KEBABSELLER6/rwe/internal/oidc"
+	"golang.org/x/oauth2"
 )
 
 func loginCmd(ctx context.Context, cfg config) error {
@@ -38,6 +39,20 @@ func logoutCmd() error {
 		return err
 	}
 	return store.Delete()
+}
+
+func tokenSource(ctx context.Context, cfg config) (oauth2.TokenSource, error) {
+	switch {
+	case cfg.Token != "":
+		return oauth2.StaticTokenSource(&oauth2.Token{AccessToken: cfg.Token}), nil
+	case cfg.OIDCIssuer != "":
+		store, err := tokenStore()
+		if err != nil {
+			return nil, err
+		}
+		return oidc.NewStoredTokenSource(ctx, cfg.OIDCIssuer, cfg.OIDCClientID, store), nil
+	}
+	return nil, nil
 }
 
 func tokenStore() (oidc.TokenStore, error) {

@@ -20,7 +20,11 @@ const (
 )
 
 func serveMCP(ctx context.Context, cfg config) error {
-	c := client.New(cfg.Server, cfg.Token)
+	tokens, err := tokenSource(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	c := client.New(cfg.Server, tokens)
 
 	run := mcp.Tool{
 		Name: "run",
