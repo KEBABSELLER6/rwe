@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	gooidc "github.com/coreos/go-oidc/v3/oidc"
@@ -41,22 +41,41 @@ func (c *GroupChecker) Check(ctx context.Context, token string) error {
 	}
 	tokens := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: token})
 	info, err := c.provider.UserInfo(gooidc.ClientContext(ctx, httpClient), tokens)
-	var unreachable *url.Error
 	switch {
-	case errors.As(err, &unreachable):
-		return fmt.Errorf("userinfo: %w", err)
-	case err != nil:
+	case err == nil:
+	case rejectedStatus(err):
 		return fmt.Errorf("%w: %v", ErrInvalidToken, err)
+	default:
+		return fmt.Errorf("userinfo: %w", err)
 	}
 
 	var claims struct {
-		Groups []string `json:"groups"`
+		Groups any `json:"groups"`
 	}
 	if err := info.Claims(&claims); err != nil {
 		return fmt.Errorf("userinfo claims: %w", err)
 	}
-	if !slices.Contains(claims.Groups, c.group) {
+	if !hasGroup(claims.Groups, c.group) {
 		return ErrMissingGroup
 	}
 	return nil
+}
+
+func rejectedStatus(err error) bool {
+	status, _, _ := strings.Cut(err.Error(), " ")
+	switch status {
+	case "400", "401", "403":
+		return true
+	}
+	return false
+}
+
+func hasGroup(groups any, want string) bool {
+	switch groups := groups.(type) {
+	case string:
+		return groups == want
+	case []any:
+		return slices.Contains(groups, any(want))
+	}
+	return false
 }
