@@ -73,6 +73,25 @@ func TestFollowLogsReconnects(t *testing.T) {
 	}
 }
 
+func TestFollowLogsNoticeForEachOutage(t *testing.T) {
+	shortReconnect(t, time.Minute)
+	c, _ := scriptedLogs(t,
+		logLines("a"),
+		status(http.StatusServiceUnavailable),
+		logLines("a", "b"),
+		status(http.StatusServiceUnavailable),
+		logDone("a", "b", "c"),
+	)
+
+	var got []string
+	if _, err := c.FollowLogs(t.Context(), "j1", func(line string) { got = append(got, line) }); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"a", reconnectNotice, "b", reconnectNotice, "c"}; !slices.Equal(got, want) {
+		t.Errorf("lines = %q, want %q", got, want)
+	}
+}
+
 func TestFollowLogsStopsOnClientError(t *testing.T) {
 	shortReconnect(t, time.Minute)
 	c, calls := scriptedLogs(t, status(http.StatusNotFound))
