@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -265,5 +266,57 @@ func TestDocker_CheckFailsWithoutEngine(t *testing.T) {
 	err := NewDocker("rwe-no-such-engine", testOwner).Check(t.Context())
 	if err == nil || !strings.Contains(err.Error(), "rwe-no-such-engine version") {
 		t.Fatalf("Check = %v; want an error naming the engine", err)
+	}
+}
+
+func TestDocker_ShareSocketArgs(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "engine.sock")
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	for engine, wantGroup := range map[string]bool{"docker": true, "podman": false} {
+		d := NewDocker(engine, testOwner)
+		if err := d.ShareSocket(path); err != nil {
+			t.Fatal(err)
+		}
+		args, err := d.runArgs(spec("files", "true"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		joined := strings.Join(args, " ")
+		if !strings.Contains(joined, "--volume "+path+":/var/run/docker.sock") {
+			t.Errorf("%s: args = %v, want the socket volume", engine, args)
+		}
+		if got := strings.Contains(joined, fmt.Sprintf("--group-add %d", os.Getgid())); got != wantGroup {
+			t.Errorf("%s: args = %v, group-add = %v, want %v", engine, args, got, wantGroup)
+		}
+	}
+}
+
+func TestDocker_ShareSocketRejectsFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(path, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewDocker("docker", testOwner).ShareSocket(path); err == nil {
+		t.Fatal("ShareSocket accepted a regular file")
+	}
+}
+
+func TestDocker_JobCanUseSharedSocket(t *testing.T) {
+	requireDocker(t)
+	socket := cmp.Or(os.Getenv("RWE_TEST_ENGINE_SOCKET"), "/var/run/docker.sock")
+	d := NewDocker(testEngine, testOwner)
+	if err := d.ShareSocket(socket); err != nil {
+		t.Skipf("no engine socket: %v", err)
+	}
+
+	var logs strings.Builder
+	code, err := d.Run(t.Context(), spec(t.TempDir(), "sh", "-c", "test -S /var/run/docker.sock && test -w /var/run/docker.sock"), &logs)
+	if err != nil || code != 0 {
+		t.Fatalf("code = %d, err = %v, logs:\n%s", code, err, logs.String())
 	}
 }

@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/KEBABSELLER6/rwe/internal/service"
@@ -23,15 +25,33 @@ const (
 	removeTimeout = 30 * time.Second
 	checkTimeout  = 10 * time.Second
 	ownerLabel    = "rwe.owner"
+	jobSocket     = "/var/run/docker.sock"
 )
 
 type Docker struct {
-	binary string
-	owner  string
+	binary    string
+	owner     string
+	socket    string
+	socketGID uint32
 }
 
 func NewDocker(binary, owner string) *Docker {
 	return &Docker{binary: binary, owner: owner}
+}
+
+func (d *Docker) ShareSocket(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if info.Mode().Type() != fs.ModeSocket {
+		return fmt.Errorf("%s is not a socket", path)
+	}
+	if d.socket, err = filepath.Abs(path); err != nil {
+		return err
+	}
+	d.socketGID = info.Sys().(*syscall.Stat_t).Gid
+	return nil
 }
 
 func (d *Docker) Check(ctx context.Context) error {
@@ -135,6 +155,12 @@ func (d *Docker) runArgs(spec service.RunSpec) ([]string, error) {
 	}
 	if spec.Network != "" {
 		args = append(args, "--network", spec.Network)
+	}
+	if d.socket != "" {
+		args = append(args, "--volume", d.socket+":"+jobSocket)
+		if d.binary != "podman" {
+			args = append(args, "--group-add", strconv.FormatUint(uint64(d.socketGID), 10))
+		}
 	}
 	args = append(args, spec.Image)
 	return append(args, spec.Command...), nil
