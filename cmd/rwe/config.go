@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 )
 
 const projectConfigFile = ".rwe.json"
@@ -48,7 +50,7 @@ func loadConfig(dir string) (config, error) {
 	return cfg, nil
 }
 
-func mergeFile(cfg *config, path string, allowToken bool) error {
+func mergeFile(cfg *config, path string, userFile bool) error {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -61,8 +63,10 @@ func mergeFile(cfg *config, path string, allowToken bool) error {
 	if err := json.Unmarshal(raw, &file, json.RejectUnknownMembers(true)); err != nil {
 		return fmt.Errorf("config %s: %w", path, err)
 	}
-	if file.Token != "" && !allowToken {
-		return fmt.Errorf("config %s: token belongs in ~/.config/rwe/config.json or RWE_TOKEN, not in a project file", path)
+	if !userFile {
+		if keys := userOnlyKeys(file); len(keys) > 0 {
+			return fmt.Errorf("config %s: %s belong in ~/.config/rwe/config.json, not in a project file anyone can commit", path, strings.Join(keys, ", "))
+		}
 	}
 	if file.Server != "" {
 		cfg.Server = file.Server
@@ -86,6 +90,22 @@ func mergeFile(cfg *config, path string, allowToken bool) error {
 		cfg.OIDCClientID = file.OIDCClientID
 	}
 	return nil
+}
+
+func userOnlyKeys(file config) []string {
+	var keys []string
+	for key, value := range map[string]string{
+		"server":         file.Server,
+		"token":          file.Token,
+		"oidc_issuer":    file.OIDCIssuer,
+		"oidc_client_id": file.OIDCClientID,
+	} {
+		if value != "" {
+			keys = append(keys, key)
+		}
+	}
+	slices.Sort(keys)
+	return keys
 }
 
 func mergeEnv(field *string, key string) {

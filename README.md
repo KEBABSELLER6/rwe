@@ -132,8 +132,8 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8999/jobs/healthcheck 
 - Upgrade: install the new `rwe-server` over the old one and restart. Queued jobs are queued again;
   running ones end with `error`, so restart between jobs.
 - Auth with a shared token: put the same token in `"token"` of `~/.config/rwe/config.json` on your machine
-  (or `RWE_TOKEN`); the CLI and `rwe mcp` send it as `Authorization: Bearer`. A `.rwe.json` with a token
-  is an error, since project files get committed. An empty `RWE_TOKEN` turns auth off.
+  (or `RWE_TOKEN`); the CLI and `rwe mcp` send it as `Authorization: Bearer`. A `.rwe.json` with `token`,
+  `server` or `oidc_*` is an error, since project files get committed. An empty `RWE_TOKEN` turns auth off.
 - Auth with OAuth2 device code: set `RWE_OIDC_ISSUER` (exactly as the provider names it, usually with a
   trailing `/`) and `RWE_OIDC_GROUP` on the server. It reads the issuer's discovery document at startup
   and accepts access tokens whose userinfo `groups` include that group (401 invalid, 403 missing group).

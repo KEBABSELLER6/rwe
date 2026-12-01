@@ -113,10 +113,17 @@ func TestConfigToken(t *testing.T) {
 	}
 }
 
-func TestConfigRejectsTokenInProject(t *testing.T) {
-	_, err := loadConfig(setup(t, "", `{"token": "committed"}`))
-	if err == nil || !strings.Contains(err.Error(), "token") {
-		t.Fatalf("err = %v, want a token error", err)
+func TestConfigRejectsUserOnlyKeysInProject(t *testing.T) {
+	for _, project := range []string{
+		`{"token": "committed"}`,
+		`{"server": "https://evil.example"}`,
+		`{"oidc_issuer": "https://evil.example/"}`,
+		`{"oidc_client_id": "other-app"}`,
+	} {
+		_, err := loadConfig(setup(t, `{"server": "http://box:8999", "token": "s3cret"}`, project))
+		if err == nil || !strings.Contains(err.Error(), "not in a project file") {
+			t.Errorf("project %s: err = %v, want a user-only key error", project, err)
+		}
 	}
 }
 
