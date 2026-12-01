@@ -122,6 +122,9 @@ func (s *JobService) requeue(job *Job, spec *requeueSpec) error {
 		Artifacts:    spec.Artifacts,
 		Network:      spec.Network,
 	}
+	if err := s.validate(&req); err != nil {
+		return fmt.Errorf("%w; requeue: %w", errServerRestarted, err)
+	}
 	filesDir, err := s.workspaces.Acquire(req.WorkspaceID, req.ExpectedHash)
 	if err != nil {
 		return fmt.Errorf("%w; requeue: %w", errServerRestarted, err)
