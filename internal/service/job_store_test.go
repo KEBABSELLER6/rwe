@@ -202,8 +202,14 @@ func TestJobStore_QueuedJobNotRequeued(t *testing.T) {
 			},
 		},
 		{
+			name:   "limits lowered",
+			limits: withLimits(func(l *JobLimits) { l.MaxTimeout = DefaultJobLimits.DefaultTimeout / 2 }),
+			change: func(*testing.T, *jobEnv, *WorkspaceService, string) {},
+			reason: "timeout must be between",
+		},
+		{
 			name:   "queue full",
-			limits: JobLimits{QueueSize: 0},
+			limits: withLimits(func(l *JobLimits) { l.QueueSize = 0 }),
 			change: func(*testing.T, *jobEnv, *WorkspaceService, string) {},
 			reason: "queue is full",
 		},
@@ -262,4 +268,10 @@ func TestJobStore_SkipsDirsWithoutState(t *testing.T) {
 			t.Errorf("job %s: err = %v, want ErrNotFound", id, err)
 		}
 	}
+}
+
+func withLimits(change func(*JobLimits)) JobLimits {
+	limits := DefaultJobLimits
+	change(&limits)
+	return limits
 }
