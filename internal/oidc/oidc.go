@@ -2,11 +2,13 @@ package oidc
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	gooidc "github.com/coreos/go-oidc/v3/oidc"
@@ -20,10 +22,21 @@ var (
 
 var httpClient = &http.Client{Timeout: 10 * time.Second}
 
+const userinfoCacheTTL = time.Minute
+
 type GroupChecker struct {
 	provider *gooidc.Provider
 	verifier *gooidc.IDTokenVerifier
 	group    string
+
+	now   func() time.Time
+	mu    sync.Mutex
+	cache map[[sha256.Size]byte]cachedCheck
+}
+
+type cachedCheck struct {
+	err   error
+	until time.Time
 }
 
 func NewGroupChecker(ctx context.Context, issuer, clientID, group string) (*GroupChecker, error) {
@@ -32,13 +45,42 @@ func NewGroupChecker(ctx context.Context, issuer, clientID, group string) (*Grou
 		return nil, fmt.Errorf("discover %s: %w", issuer, err)
 	}
 	verifier := provider.Verifier(&gooidc.Config{ClientID: clientID})
-	return &GroupChecker{provider: provider, verifier: verifier, group: group}, nil
+	return &GroupChecker{provider: provider, verifier: verifier, group: group, now: time.Now, cache: map[[sha256.Size]byte]cachedCheck{}}, nil
 }
 
 func (c *GroupChecker) Check(ctx context.Context, token string) error {
 	if _, err := c.verifier.Verify(gooidc.ClientContext(ctx, httpClient), token); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidToken, err)
 	}
+
+	key := sha256.Sum256([]byte(token))
+	c.mu.Lock()
+	cached, ok := c.cache[key]
+	c.mu.Unlock()
+	if ok && c.now().Before(cached.until) {
+		return cached.err
+	}
+
+	err := c.checkGroup(ctx, token)
+	if err == nil || errors.Is(err, ErrMissingGroup) {
+		c.remember(key, err)
+	}
+	return err
+}
+
+func (c *GroupChecker) remember(key [sha256.Size]byte, err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	now := c.now()
+	for k, v := range c.cache {
+		if !now.Before(v.until) {
+			delete(c.cache, k)
+		}
+	}
+	c.cache[key] = cachedCheck{err: err, until: now.Add(userinfoCacheTTL)}
+}
+
+func (c *GroupChecker) checkGroup(ctx context.Context, token string) error {
 	tokens := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: token})
 	info, err := c.provider.UserInfo(gooidc.ClientContext(ctx, httpClient), tokens)
 	switch {
