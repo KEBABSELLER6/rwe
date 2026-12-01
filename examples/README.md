@@ -31,9 +31,9 @@ See [Caches](#caches) for ready-made ones per stack.
 
 Later wins: built-in defaults (`http://localhost:8999`, `golang:1.27`) →
 `~/.config/rwe/config.json` → `<project>/.rwe.json` → `RWE_URL` / `RWE_IMAGE` → `rwe run -i IMAGE`.
-Both files accept `server`, `image`, `caches` and `artifacts`; unknown keys are an error.
-`oidc_issuer` and `oidc_client_id` set up `rwe login`.
-`token` (or `RWE_TOKEN`, which wins) is accepted only in `~/.config/rwe/config.json`; see
+Both files accept `image`, `caches` and `artifacts`; unknown keys are an error.
+`server`, `token`, `oidc_issuer` and `oidc_client_id` are accepted only in `~/.config/rwe/config.json`
+(or `RWE_URL` / `RWE_TOKEN`), so a cloned repo can't send your credentials to its own server; see
 [Running the server](../README.md#running-the-server).
 
 The server has no config file: `-addr` / `-data` flags, defaulting to `RWE_ADDR` / `RWE_DATA`,
