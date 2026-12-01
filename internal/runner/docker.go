@@ -115,7 +115,9 @@ func (d *Docker) runArgs(spec service.RunSpec) ([]string, error) {
 		"--volume", filesDir + ":" + service.WorkspaceMount,
 		"--workdir", service.WorkspaceMount,
 	}
-	if d.binary != "podman" {
+	if d.binary == "podman" {
+		args = append(args, "--user", "0:0")
+	} else {
 		args = append(args, "--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()))
 	}
 	for _, c := range spec.Caches {

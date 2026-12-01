@@ -129,14 +129,17 @@ func TestDocker_CacheMountArgs(t *testing.T) {
 	}
 }
 
-func TestDocker_UserFlagOnlyForDocker(t *testing.T) {
-	for engine, want := range map[string]bool{"docker": true, "podman": false} {
+func TestDocker_UserFlag(t *testing.T) {
+	for engine, want := range map[string]string{
+		"docker": fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
+		"podman": "0:0",
+	} {
 		args, err := NewDocker(engine, testOwner).runArgs(spec("files", "true"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := slices.Contains(args, "--user"); got != want {
-			t.Errorf("%s: --user in args = %v, want %v", engine, got, want)
+		if i := slices.Index(args, "--user"); i < 0 || args[i+1] != want {
+			t.Errorf("%s: args = %v, want --user %s", engine, args, want)
 		}
 	}
 }
