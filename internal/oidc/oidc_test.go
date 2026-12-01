@@ -13,11 +13,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
 const issuerPath = "/application/o/rwe/"
+
+var userinfoCalls atomic.Int64
 
 var signingKey = must(rsa.GenerateKey(rand.Reader, 2048))
 
@@ -94,6 +97,7 @@ func fakeProvider(t *testing.T, docIssuerPath string) *httptest.Server {
 		}
 	})
 	mux.HandleFunc("GET /userinfo", func(w http.ResponseWriter, r *http.Request) {
+		userinfoCalls.Add(1)
 		w.Header().Set("Content-Type", "application/json")
 		bearer, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		switch tokenSubject(bearer) {
@@ -158,9 +162,45 @@ func TestGroupChecker(t *testing.T) {
 		t.Errorf("Check with a 502 from userinfo = %v, want an unavailable error", err)
 	}
 
+	uncached := signedToken(t, issuer, "rwe-cli", "member", valid.Add(time.Second))
 	srv.Close()
-	err = c.Check(t.Context(), member)
+	err = c.Check(t.Context(), uncached)
 	if err == nil || errors.Is(err, ErrInvalidToken) || errors.Is(err, ErrMissingGroup) {
 		t.Errorf("Check with the provider down = %v, want an unavailable error", err)
 	}
+}
+
+func TestGroupCheckerCachesUserinfo(t *testing.T) {
+	srv := fakeProvider(t, issuerPath)
+	issuer := srv.URL + issuerPath
+	c, err := NewGroupChecker(t.Context(), issuer, "rwe-cli", "rwe_users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	c.now = func() time.Time { return now }
+
+	valid := now.Add(time.Hour)
+	member := signedToken(t, issuer, "rwe-cli", "member", valid)
+	outsider := signedToken(t, issuer, "rwe-cli", "outsider", valid)
+	check := func(token string, want error, wantCalls int64) {
+		t.Helper()
+		if err := c.Check(t.Context(), token); !errors.Is(err, want) {
+			t.Errorf("Check = %v, want %v", err, want)
+		}
+		if got := userinfoCalls.Load(); got != wantCalls {
+			t.Errorf("userinfo calls = %d, want %d", got, wantCalls)
+		}
+	}
+
+	userinfoCalls.Store(0)
+	check(member, nil, 1)
+	check(member, nil, 1)
+	check(outsider, ErrMissingGroup, 2)
+	check(outsider, ErrMissingGroup, 2)
+	check(signedToken(t, issuer, "rwe-cli", "revoked", valid), ErrInvalidToken, 3)
+	check(signedToken(t, issuer, "wiki", "member", valid), ErrInvalidToken, 3)
+
+	now = now.Add(userinfoCacheTTL)
+	check(member, nil, 4)
 }
