@@ -60,7 +60,24 @@ func TestStoredTokenSourceRefreshesAfterCancel(t *testing.T) {
 	}
 }
 
+func TestStoredTokenSourceUsesRefreshFromOtherProcess(t *testing.T) {
+	otherRefreshWait = 0
+	srv := fakeProvider(t, issuerPath)
+	issuer := srv.URL + issuerPath
+	src, store := newTestSource(t, issuer, &oauth2.Token{AccessToken: "old", RefreshToken: "used-by-other", Expiry: time.Now().Add(-time.Minute)})
+
+	beforeRefreshRejected = func() {
+		store.Save(issuer, &oauth2.Token{AccessToken: "from-other", RefreshToken: "rotated", Expiry: time.Now().Add(time.Hour)})
+	}
+	t.Cleanup(func() { beforeRefreshRejected = nil })
+
+	if token, err := src.Token(); err != nil || token.AccessToken != "from-other" {
+		t.Fatalf("Token = %+v, %v; want the token the other process saved", token, err)
+	}
+}
+
 func TestStoredTokenSourceRefreshRejected(t *testing.T) {
+	otherRefreshWait = 0
 	srv := fakeProvider(t, issuerPath)
 	src, _ := newTestSource(t, srv.URL+issuerPath, &oauth2.Token{AccessToken: "old", RefreshToken: "revoked", Expiry: time.Now().Add(-time.Minute)})
 	if _, err := src.Token(); err == nil {
