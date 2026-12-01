@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.10.0](https://github.com/KEBABSELLER6/rwe/compare/v0.9.0...v0.10.0) (2026-12-01)
+
+
+### Features
+
+* remember OIDC group checks for a minute ([#80](https://github.com/KEBABSELLER6/rwe/issues/80)) ([18f3513](https://github.com/KEBABSELLER6/rwe/commit/18f351343a7ec7a0b6529f80bd002de60096228a))
+
+
+### Bug Fixes
+
+* accept only OIDC access tokens issued to rwe ([#75](https://github.com/KEBABSELLER6/rwe/issues/75)) ([1146b30](https://github.com/KEBABSELLER6/rwe/commit/1146b3014b3240e6e921e3bd9f5ee5e538380090))
+* answer 503 when the OIDC provider fails and 403 for odd groups ([#79](https://github.com/KEBABSELLER6/rwe/issues/79)) ([9eba32e](https://github.com/KEBABSELLER6/rwe/commit/9eba32e1bbce4da3ee8b977d2098a41860050a8d))
+* check requeued jobs against the server's current limits ([#83](https://github.com/KEBABSELLER6/rwe/issues/83)) ([0a29a08](https://github.com/KEBABSELLER6/rwe/commit/0a29a08d5e57da6e7dadbd154a3bc8e341510186))
+* fail at once with the login hint when the token can't be had ([#78](https://github.com/KEBABSELLER6/rwe/issues/78)) ([ca75c04](https://github.com/KEBABSELLER6/rwe/commit/ca75c04106a21cfb6b0a4d3db9e52ccbfb434399))
+* keep runs.jsonl readable when runs finish together ([#82](https://github.com/KEBABSELLER6/rwe/issues/82)) ([77c374a](https://github.com/KEBABSELLER6/rwe/commit/77c374afea117921193844da9ea2faeef1703eb0))
+* keep server and credentials out of project config files ([#72](https://github.com/KEBABSELLER6/rwe/issues/72)) ([9619eca](https://github.com/KEBABSELLER6/rwe/commit/9619ecabde3e1e3cee1ec5488321bbebe8bb9b0a))
+* keep the server token out of usage output ([#74](https://github.com/KEBABSELLER6/rwe/issues/74)) ([766af3e](https://github.com/KEBABSELLER6/rwe/commit/766af3e3b1b1d9867b02ea725f4a14c029ed265e))
+* pick up a login another rwe process just refreshed ([#81](https://github.com/KEBABSELLER6/rwe/issues/81)) ([6c4d483](https://github.com/KEBABSELLER6/rwe/commit/6c4d4832835dc4b721f322cd19f034ab330601b7))
+* refresh the login after Ctrl-C so the job still gets cancelled ([#77](https://github.com/KEBABSELLER6/rwe/issues/77)) ([1358832](https://github.com/KEBABSELLER6/rwe/commit/13588321b716573323ba42b05c14891dfb376f79))
+* run podman jobs as container root even when the image sets USER ([#76](https://github.com/KEBABSELLER6/rwe/issues/76)) ([b418327](https://github.com/KEBABSELLER6/rwe/commit/b4183275792e730913170425f7b87b39e7f7f968))
+* small follow-ups from the code review ([#84](https://github.com/KEBABSELLER6/rwe/issues/84)) ([50f5ae9](https://github.com/KEBABSELLER6/rwe/commit/50f5ae96b39e8a6b7f41da1f1e55bde7e1e9a43d))
+
 ## [0.9.0](https://github.com/KEBABSELLER6/rwe/compare/v0.8.0...v0.9.0) (2026-11-30)
 
 
