@@ -40,6 +40,7 @@ func main() {
 	artifactRetention := flag.String("artifact-retention", envOr("RWE_ARTIFACT_RETENTION", service.DefaultJobLimits.ArtifactRetention.String()), "delete job artifacts this long after the job finished, e.g. 72h; 0 keeps them (env RWE_ARTIFACT_RETENTION)")
 	token := flag.String("token", "", "require Authorization: Bearer <token> on every request; empty means no auth (env RWE_TOKEN)")
 	oidcIssuer := flag.String("oidc-issuer", os.Getenv("RWE_OIDC_ISSUER"), "also accept OIDC access tokens from this issuer, checked at its userinfo endpoint (env RWE_OIDC_ISSUER)")
+	oidcClientID := flag.String("oidc-client-id", os.Getenv("RWE_OIDC_CLIENT_ID"), "client ID that OIDC access tokens must be issued to, required with -oidc-issuer (env RWE_OIDC_CLIENT_ID)")
 	oidcGroup := flag.String("oidc-group", os.Getenv("RWE_OIDC_GROUP"), "group an OIDC user needs, required with -oidc-issuer (env RWE_OIDC_GROUP)")
 	artifactMaxSize := flag.String("artifact-max-size", envOr("RWE_ARTIFACT_MAX_SIZE", "256m"), "drop a job's artifacts when together they are larger, e.g. 1g; 0 means no limit (env RWE_ARTIFACT_MAX_SIZE)")
 	flag.Parse()
@@ -47,8 +48,8 @@ func main() {
 		*token = os.Getenv("RWE_TOKEN")
 	}
 
-	if *oidcIssuer != "" && *oidcGroup == "" {
-		slog.Error("RWE_OIDC_GROUP is required with RWE_OIDC_ISSUER")
+	if *oidcIssuer != "" && (*oidcClientID == "" || *oidcGroup == "") {
+		slog.Error("RWE_OIDC_CLIENT_ID and RWE_OIDC_GROUP are required with RWE_OIDC_ISSUER")
 		os.Exit(2)
 	}
 
@@ -87,7 +88,7 @@ func main() {
 		os.Exit(2)
 	}
 
-	if err := run(*addr, *engine, *dataDir, *token, *oidcIssuer, *oidcGroup, limits, retention); err != nil {
+	if err := run(*addr, *engine, *dataDir, *token, *oidcIssuer, *oidcClientID, *oidcGroup, limits, retention); err != nil {
 		slog.Error("application stopped", "err", err)
 		os.Exit(1)
 	}
@@ -100,7 +101,7 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
-func run(addr, engine, dataDir, token, oidcIssuer, oidcGroup string, limits service.JobLimits, workspaceRetention time.Duration) error {
+func run(addr, engine, dataDir, token, oidcIssuer, oidcClientID, oidcGroup string, limits service.JobLimits, workspaceRetention time.Duration) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -108,7 +109,7 @@ func run(addr, engine, dataDir, token, oidcIssuer, oidcGroup string, limits serv
 
 	var checker handler.TokenChecker
 	if oidcIssuer != "" {
-		groups, err := oidc.NewGroupChecker(ctx, oidcIssuer, oidcGroup)
+		groups, err := oidc.NewGroupChecker(ctx, oidcIssuer, oidcClientID, oidcGroup)
 		if err != nil {
 			return err
 		}
@@ -161,7 +162,7 @@ func run(addr, engine, dataDir, token, oidcIssuer, oidcGroup string, limits serv
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
-	logger.Info("server started", "version", version, "addr", ln.Addr().String(), "engine", engine, "data", dataDir, "token_auth", token != "", "oidc_issuer", oidcIssuer, "oidc_group", oidcGroup, "job_memory", limits.MaxMemory, "log_retention", limits.LogRetention, "workspace_retention", workspaceRetention, "cache_retention", limits.CacheRetention, "artifact_retention", limits.ArtifactRetention, "artifact_max_size", limits.ArtifactMaxSize)
+	logger.Info("server started", "version", version, "addr", ln.Addr().String(), "engine", engine, "data", dataDir, "token_auth", token != "", "oidc_issuer", oidcIssuer, "oidc_client_id", oidcClientID, "oidc_group", oidcGroup, "job_memory", limits.MaxMemory, "log_retention", limits.LogRetention, "workspace_retention", workspaceRetention, "cache_retention", limits.CacheRetention, "artifact_retention", limits.ArtifactRetention, "artifact_max_size", limits.ArtifactMaxSize)
 
 	var runErr error
 	select {

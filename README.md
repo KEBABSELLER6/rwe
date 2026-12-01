@@ -135,8 +135,9 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8999/jobs/healthcheck 
   (or `RWE_TOKEN`); the CLI and `rwe mcp` send it as `Authorization: Bearer`. A `.rwe.json` with `token`,
   `server` or `oidc_*` is an error, since project files get committed. An empty `RWE_TOKEN` turns auth off.
 - Auth with OAuth2 device code: set `RWE_OIDC_ISSUER` (exactly as the provider names it, usually with a
-  trailing `/`) and `RWE_OIDC_GROUP` on the server. It reads the issuer's discovery document at startup
-  and accepts access tokens whose userinfo `groups` include that group (401 invalid, 403 missing group).
+  trailing `/`), `RWE_OIDC_CLIENT_ID` and `RWE_OIDC_GROUP` on the server. It reads the issuer's discovery
+  document at startup and accepts signed JWT access tokens issued to that client (`aud`) whose userinfo
+  `groups` include that group (401 invalid or another app's token, 403 missing group).
   On your machine add `"oidc_issuer"` and `"oidc_client_id"` (a public client with the device code
   grant) to `~/.config/rwe/config.json`, then `rwe login`: it shows a URL and a code to confirm in the
   browser, and stores the token in the OS keyring, or in `~/.config/rwe/token.json` (mode 600) without
