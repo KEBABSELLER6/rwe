@@ -20,9 +20,28 @@ type Client struct {
 func New(baseURL string, tokens oauth2.TokenSource) *Client {
 	hc := &http.Client{}
 	if tokens != nil {
-		hc.Transport = &oauth2.Transport{Source: tokens, Base: http.DefaultTransport}
+		hc.Transport = &oauth2.Transport{Source: loginSource{tokens}, Base: http.DefaultTransport}
 	}
 	return &Client{baseURL: strings.TrimSuffix(baseURL, "/"), http: hc}
+}
+
+type loginError struct {
+	err error
+}
+
+func (e *loginError) Error() string { return e.err.Error() }
+func (e *loginError) Unwrap() error { return e.err }
+
+type loginSource struct {
+	tokens oauth2.TokenSource
+}
+
+func (s loginSource) Token() (*oauth2.Token, error) {
+	token, err := s.tokens.Token()
+	if err != nil {
+		return nil, &loginError{err}
+	}
+	return token, nil
 }
 
 type APIError struct {
@@ -66,6 +85,10 @@ func (c *Client) send(ctx context.Context, method, path, contentType string, bod
 	}
 
 	resp, err := c.http.Do(req)
+	var loginErr *loginError
+	if errors.As(err, &loginErr) {
+		return nil, loginErr
+	}
 	if err != nil {
 		return nil, fmt.Errorf("cannot reach rwe server at %s: %w", c.baseURL, err)
 	}

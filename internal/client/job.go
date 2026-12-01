@@ -138,8 +138,12 @@ func (c *Client) FollowLogs(ctx context.Context, id string, emit func(line strin
 
 func retryable(err error) bool {
 	var apiErr *APIError
-	if errors.As(err, &apiErr) {
+	var loginErr *loginError
+	switch {
+	case errors.As(err, &apiErr):
 		return apiErr.Status >= 500
+	case errors.As(err, &loginErr):
+		return false
 	}
 	return !errors.Is(err, errBadFinalJob)
 }
