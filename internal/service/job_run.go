@@ -80,13 +80,16 @@ func (s *JobService) runOnCopy(ctx context.Context, id uuid.UUID, spec RunSpec, 
 		forceRemoveAll(filesDir)
 		t.done("cleanup")
 	}()
-	if err := copyTree(filesDir, spec.FilesDir); err != nil {
-		return -1, nil, fmt.Errorf("copy workspace for job: %w", err)
-	}
-	if err := prepareCaches(spec.Caches, filesDir); err != nil {
-		return -1, nil, err
+	err := copyTree(filesDir, spec.FilesDir)
+	if err != nil {
+		err = fmt.Errorf("copy workspace for job: %w", err)
+	} else {
+		err = prepareCaches(spec.Caches, filesDir)
 	}
 	t.done("copy")
+	if err != nil {
+		return -1, nil, err
+	}
 	spec.FilesDir = filesDir
 	return s.runWithLog(ctx, id, spec, artifacts, t)
 }
