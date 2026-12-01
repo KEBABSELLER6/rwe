@@ -41,6 +41,8 @@ then `:8999` / `local_data`. `RWE_ENGINE` (or `-engine`) is `docker` (default) o
 `Authorization: Bearer <token>`; unset means no auth. `RWE_OIDC_ISSUER`, `RWE_OIDC_CLIENT_ID` and `RWE_OIDC_GROUP` (or
 `-oidc-issuer` / `-oidc-client-id` / `-oidc-group`) also accept OAuth2 access tokens that issuer gave
 to that client, for users in that group.
+`RWE_ENGINE_SOCKET` (or `-engine-socket`) mounts that engine socket into every job; unset means jobs
+get none. See [Sharing the engine socket](../README.md#sharing-the-engine-socket-with-jobs).
 `RWE_JOB_MEMORY` (or `-job-memory`, e.g. `2g`) caps each job's memory:
 it is the default for jobs that set none, and a job asking for more is rejected. Unset means no cap.
 `RWE_LOG_RETENTION` (or `-log-retention`, default `168h`) deletes a job's log that long after it
