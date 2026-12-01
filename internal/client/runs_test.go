@@ -4,7 +4,9 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -85,5 +87,45 @@ func TestLoadRuns(t *testing.T) {
 	}
 	if got := strings.Join(ids, ","); got != "2,3,4" {
 		t.Errorf("loaded jobs %s, want 2,3,4", got)
+	}
+}
+
+func TestLoadRunsSkipsBrokenLines(t *testing.T) {
+	dir := t.TempDir()
+	for i := range 3 {
+		if err := SaveRun(dir, RunRecord{JobID: fmt.Sprint(i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f, err := os.OpenFile(runsFile(dir), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString(`{"job_id":"half-writ` + "\n")
+	f.Close()
+
+	runs, err := LoadRuns(dir, 2)
+	if err != nil || len(runs) != 2 || runs[0].JobID != "1" || runs[1].JobID != "2" {
+		t.Fatalf("runs = %+v, %v; want jobs 1 and 2", runs, err)
+	}
+}
+
+func TestSaveRunConcurrently(t *testing.T) {
+	dir := t.TempDir()
+	var wg sync.WaitGroup
+	for i := range 20 {
+		wg.Go(func() {
+			if err := SaveRun(dir, RunRecord{JobID: fmt.Sprint(i)}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+
+	if runs, err := LoadRuns(dir, keepRuns); err != nil || len(runs) != 20 {
+		t.Fatalf("%d runs, %v; want all 20", len(runs), err)
+	}
+	if tmps, _ := filepath.Glob(filepath.Join(dir, stateDir, "*.tmp")); len(tmps) > 0 {
+		t.Errorf("left temp files %v", tmps)
 	}
 }

@@ -45,3 +45,11 @@ func TestFormatStatsEmpty(t *testing.T) {
 		t.Errorf("empty stats = %q", got)
 	}
 }
+
+func TestStatsRejectsCountBelowOne(t *testing.T) {
+	for _, n := range []string{"0", "-1"} {
+		if _, err := statsCmd(config{dir: t.TempDir()}, []string{"-n", n}); err == nil {
+			t.Errorf("stats -n %s: want an error", n)
+		}
+	}
+}

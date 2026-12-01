@@ -3,12 +3,12 @@ package client
 import (
 	"encoding/json/v2"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -45,7 +45,11 @@ func runsFile(dir string) string {
 	return filepath.Join(dir, stateDir, "runs.jsonl")
 }
 
+var saveRunMu sync.Mutex
+
 func SaveRun(dir string, rec RunRecord) error {
+	saveRunMu.Lock()
+	defer saveRunMu.Unlock()
 	line, err := json.Marshal(rec)
 	if err != nil {
 		return err
@@ -62,11 +66,16 @@ func SaveRun(dir string, rec RunRecord) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+	tmp, err := os.CreateTemp(filepath.Dir(path), "runs-*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	defer os.Remove(tmp.Name())
+	_, err = tmp.WriteString(strings.Join(lines, "\n") + "\n")
+	if err := errors.Join(err, tmp.Chmod(0o644), tmp.Close()); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 func LoadRuns(dir string, n int) ([]RunRecord, error) {
@@ -77,14 +86,12 @@ func LoadRuns(dir string, n int) ([]RunRecord, error) {
 	if err != nil {
 		return nil, err
 	}
-	lines := slices.DeleteFunc(strings.Split(string(raw), "\n"), func(l string) bool { return l == "" })
-	lines = lines[max(0, len(lines)-n):]
-
-	runs := make([]RunRecord, len(lines))
-	for i, line := range lines {
-		if err := json.Unmarshal([]byte(line), &runs[i]); err != nil {
-			return nil, fmt.Errorf("%s: %w", runsFile(dir), err)
+	var runs []RunRecord
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		var rec RunRecord
+		if json.Unmarshal([]byte(line), &rec) == nil {
+			runs = append(runs, rec)
 		}
 	}
-	return runs, nil
+	return runs[max(0, len(runs)-n):], nil
 }
