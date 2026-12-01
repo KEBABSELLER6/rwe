@@ -275,3 +275,25 @@ func withLimits(change func(*JobLimits)) JobLimits {
 	change(&limits)
 	return limits
 }
+
+func TestJobStore_FailedCopyKeepsCopyPhase(t *testing.T) {
+	env := newJobEnv(t, exitWith(0, nil, ""))
+	jobs, err := NewJobService(t.TempDir(), t.TempDir(), env.ws, env.runner, DefaultJobLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := jobs.Submit(env.request())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(env.wsDir); err != nil {
+		t.Fatal(err)
+	}
+	jobs.run(t.Context(), job.ID)
+
+	got, _ := jobs.Get(job.ID)
+	phases := slices.Sorted(maps.Keys(got.PhasesMS))
+	if want := []string{"cleanup", "copy"}; got.Status != JobError || !slices.Equal(phases, want) {
+		t.Errorf("job = %s with phases %v, want error with %v", got.Status, phases, want)
+	}
+}

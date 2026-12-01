@@ -181,5 +181,10 @@ func (d *Docker) remove(name string) {
 	defer cancel()
 	start := time.Now()
 	err := exec.CommandContext(ctx, d.binary, "rm", "--force", name).Run()
-	slog.Info("container removed", "container", name, "took", time.Since(start).Round(time.Millisecond), "err", err)
+	took := time.Since(start).Round(time.Millisecond)
+	if err != nil {
+		slog.Warn("container not removed", "container", name, "took", took, "err", err)
+		return
+	}
+	slog.Info("container removed", "container", name, "took", took)
 }

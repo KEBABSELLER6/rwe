@@ -75,6 +75,9 @@ func serveMCP(ctx context.Context, cfg config) error {
 			job, rec, err := c.Run(ctx, cfg.dir, spec, tail.add)
 			if err != nil {
 				saveRun(cfg.dir, rec, err)
+				if w := client.SymlinkWarning(rec.Symlinks); w != "" {
+					return "", fmt.Errorf("%w (warning: %s)", err, w)
+				}
 				return "", err
 			}
 			start := time.Now()

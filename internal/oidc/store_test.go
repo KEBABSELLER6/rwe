@@ -40,6 +40,14 @@ func TestTokenStoreFileFallback(t *testing.T) {
 	checkStored(t, s)
 }
 
+func TestTokenStoreDeleteWithoutKeyring(t *testing.T) {
+	keyring.MockInitWithError(errors.New("no secret service"))
+	s := TokenStore{File: filepath.Join(t.TempDir(), "token.json")}
+	if err := s.Delete(); err != nil {
+		t.Fatalf("Delete with nothing stored = %v, want nil", err)
+	}
+}
+
 func checkStored(t *testing.T, s TokenStore) {
 	t.Helper()
 	token, err := s.Load(testIssuer)

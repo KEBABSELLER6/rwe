@@ -65,15 +65,12 @@ func (s TokenStore) Load(issuer string) (*oauth2.Token, error) {
 }
 
 func (s TokenStore) Delete() error {
-	keyringErr := keyring.Delete(keyringService, keyringUser)
 	fileErr := os.Remove(s.File)
-	switch {
-	case fileErr == nil:
-		keyringErr = nil
-	case errors.Is(fileErr, fs.ErrNotExist):
+	if errors.Is(fileErr, fs.ErrNotExist) {
 		fileErr = nil
 	}
-	if errors.Is(keyringErr, keyring.ErrNotFound) {
+	keyringErr := keyring.Delete(keyringService, keyringUser)
+	if _, err := keyring.Get(keyringService, keyringUser); err != nil {
 		keyringErr = nil
 	}
 	return errors.Join(keyringErr, fileErr)

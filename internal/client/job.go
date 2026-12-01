@@ -102,7 +102,7 @@ var (
 
 	errStreamEnded  = errors.New("log stream ended before the job finished")
 	errBadFinalJob  = errors.New("decode final job")
-	reconnectNotice = "==> lost connection to the rwe server, reconnecting"
+	reconnectNotice = "==> no connection to the rwe server, retrying"
 )
 
 func (c *Client) FollowLogs(ctx context.Context, id string, emit func(line string)) (Job, error) {
@@ -119,10 +119,8 @@ func (c *Client) FollowLogs(ctx context.Context, id string, emit func(line strin
 		if !retryable(err) {
 			return Job{}, err
 		}
-		if lostSince.IsZero() {
-			emit(reconnectNotice)
-		}
 		if connected || lostSince.IsZero() {
+			emit(reconnectNotice)
 			lostSince = time.Now()
 		}
 		if time.Since(lostSince) > reconnectTimeout {
