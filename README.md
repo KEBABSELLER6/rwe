@@ -83,7 +83,8 @@ restart your agent's MCP server so it picks up the new binary.
   provider, with one required group; no per-user permissions. Without either, anyone who can reach the
   port can run containers on the box. Over plain `http://` tokens are sent in the clear, so keep rwe on
   a private network you control (LAN, Tailscale, …) or behind TLS.
-- **Docker or rootless Podman**, no Docker-in-Docker.
+- **Docker or rootless Podman.** Jobs get no engine of their own; a server can opt in to sharing its
+  engine socket with every job ([Sharing the engine socket](#sharing-the-engine-socket-with-jobs)).
 
 ## Current state
 
@@ -97,6 +98,7 @@ Works today:
 - User and project config files, env overrides
 - Auth: shared token and/or OAuth2 device-code login (`rwe login`, OIDC issuer + required group)
 - Cache directories kept between jobs (`caches` in `.rwe.json`); see [BENCHMARKS.md](BENCHMARKS.md)
+- Opt-in engine socket for jobs (e.g. Testcontainers): `RWE_ENGINE_SOCKET` on the server
 - No network for a job on request: `rwe run --network none` or the MCP `run` tool's `network` argument
 - Artifacts: files a job leaves behind, downloaded to `.rwe/artifacts/<job>/` (`artifacts` in `.rwe.json`, `rwe run -a`, or the MCP `run` tool); see [examples/](examples/#artifacts)
 - Cleanup on the box: old job logs, workspaces, shared caches and artifacts are deleted after a configurable time, and oversized artifacts are dropped; `0` turns each off. See [examples/](examples/#config-precedence)
@@ -188,6 +190,29 @@ Set `RWE_ENGINE=podman` in `/etc/rwe/server.env`, then `sudo systemctl daemon-re
   `cd /tmp && sudo -H -u rwe XDG_RUNTIME_DIR=/run/user/$(id -u rwe) podman login --authfile /var/lib/rwe/containers/auth.json ghcr.io -u <user>`.
 - Run Podman by hand as `rwe` from a directory it can read:
   `cd /tmp && sudo -H -u rwe XDG_RUNTIME_DIR=/run/user/$(id -u rwe) podman images`.
+
+### Sharing the engine socket with jobs
+
+Off by default. Tools like Testcontainers start their own containers and need the engine's socket.
+`RWE_ENGINE_SOCKET` in `/etc/rwe/server.env` mounts that socket into **every** job at
+`/var/run/docker.sock`, where Docker clients look by default. The server logs a warning at startup.
+
+**This is your call as the box's admin; rwe doesn't make it safe.** Any job, so anyone who can run
+one, can start containers and mount any host path the engine can reach. With Docker that is root on
+the box. With rootless Podman it is everything the `rwe` user can do, which includes every workspace,
+cache and job log.
+
+- Docker: `RWE_ENGINE_SOCKET=/var/run/docker.sock`. Jobs also get the socket's group (`--group-add`),
+  since they run as `rwe`, whose main group isn't `docker`.
+- Rootless Podman: turn on rwe's API socket, then `RWE_ENGINE_SOCKET=/run/user/999/podman/podman.sock`
+  (999 is `id -u rwe`). Job root is `rwe`, which owns the socket, so no group is needed.
+  ```sh
+  sudo systemctl --user -M rwe@ enable --now podman.socket
+  ```
+- Containers a job starts are siblings, not children: rwe doesn't label them, and neither its startup
+  cleanup nor a job timeout removes them. Testcontainers removes its own (Ryuk); for anything else,
+  clean up in the job.
+- Jobs reach sibling containers over the engine's network, so not with `--network none`.
 
 ## Development
 
