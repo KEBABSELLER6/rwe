@@ -38,11 +38,14 @@ func main() {
 	workspaceRetention := flag.String("workspace-retention", envOr("RWE_WORKSPACE_RETENTION", service.DefaultWorkspaceLimits.Retention.String()), "delete workspaces this long after their last sync or job, e.g. 168h; 0 keeps them (env RWE_WORKSPACE_RETENTION)")
 	cacheRetention := flag.String("cache-retention", envOr("RWE_CACHE_RETENTION", service.DefaultJobLimits.CacheRetention.String()), "delete shared caches this long after the last job that used them, e.g. 168h; 0 keeps them (env RWE_CACHE_RETENTION)")
 	artifactRetention := flag.String("artifact-retention", envOr("RWE_ARTIFACT_RETENTION", service.DefaultJobLimits.ArtifactRetention.String()), "delete job artifacts this long after the job finished, e.g. 72h; 0 keeps them (env RWE_ARTIFACT_RETENTION)")
-	token := flag.String("token", os.Getenv("RWE_TOKEN"), "require Authorization: Bearer <token> on every request; empty means no auth (env RWE_TOKEN)")
+	token := flag.String("token", "", "require Authorization: Bearer <token> on every request; empty means no auth (env RWE_TOKEN)")
 	oidcIssuer := flag.String("oidc-issuer", os.Getenv("RWE_OIDC_ISSUER"), "also accept OIDC access tokens from this issuer, checked at its userinfo endpoint (env RWE_OIDC_ISSUER)")
 	oidcGroup := flag.String("oidc-group", os.Getenv("RWE_OIDC_GROUP"), "group an OIDC user needs, required with -oidc-issuer (env RWE_OIDC_GROUP)")
 	artifactMaxSize := flag.String("artifact-max-size", envOr("RWE_ARTIFACT_MAX_SIZE", "256m"), "drop a job's artifacts when together they are larger, e.g. 1g; 0 means no limit (env RWE_ARTIFACT_MAX_SIZE)")
 	flag.Parse()
+	if *token == "" {
+		*token = os.Getenv("RWE_TOKEN")
+	}
 
 	if *oidcIssuer != "" && *oidcGroup == "" {
 		slog.Error("RWE_OIDC_GROUP is required with RWE_OIDC_ISSUER")
