@@ -17,6 +17,9 @@ func statsCmd(cfg config, args []string) (int, error) {
 	fs := flag.NewFlagSet("stats", flag.ExitOnError)
 	n := fs.Int("n", defaultStatsRuns, "number of recent runs")
 	fs.Parse(args)
+	if *n < 1 {
+		return 0, fmt.Errorf("stats: -n must be at least 1, got %d", *n)
+	}
 
 	runs, err := client.LoadRuns(cfg.dir, *n)
 	if err != nil {
