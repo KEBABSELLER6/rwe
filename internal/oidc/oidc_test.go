@@ -1,14 +1,64 @@
 package oidc
 
 import (
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 )
 
 const issuerPath = "/application/o/rwe/"
+
+var signingKey = must(rsa.GenerateKey(rand.Reader, 2048))
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+func signedToken(t *testing.T, issuer, audience, subject string, expiry time.Time) string {
+	t.Helper()
+	encode := func(v any) string {
+		raw, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return base64.RawURLEncoding.EncodeToString(raw)
+	}
+	unsigned := encode(map[string]string{"alg": "RS256", "kid": "test", "typ": "JWT"}) + "." +
+		encode(map[string]any{"iss": issuer, "aud": audience, "sub": subject, "exp": expiry.Unix()})
+	sum := sha256.Sum256([]byte(unsigned))
+	signature, err := rsa.SignPKCS1v15(rand.Reader, signingKey, crypto.SHA256, sum[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)
+}
+
+func tokenSubject(bearer string) string {
+	parts := strings.Split(bearer, ".")
+	if len(parts) != 3 {
+		return bearer
+	}
+	var claims struct {
+		Sub string `json:"sub"`
+	}
+	raw, _ := base64.RawURLEncoding.DecodeString(parts[1])
+	json.Unmarshal(raw, &claims)
+	return claims.Sub
+}
 
 func fakeProvider(t *testing.T, docIssuerPath string) *httptest.Server {
 	t.Helper()
@@ -16,8 +66,14 @@ func fakeProvider(t *testing.T, docIssuerPath string) *httptest.Server {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	mux.HandleFunc("GET "+issuerPath+".well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintf(w, `{"issuer":%q,"token_endpoint":"%s/token","userinfo_endpoint":"%s/userinfo","device_authorization_endpoint":"%s/device"}`,
-			srv.URL+docIssuerPath, srv.URL, srv.URL, srv.URL)
+		fmt.Fprintf(w, `{"issuer":%q,"token_endpoint":"%s/token","userinfo_endpoint":"%s/userinfo","device_authorization_endpoint":"%s/device","jwks_uri":"%s/jwks"}`,
+			srv.URL+docIssuerPath, srv.URL, srv.URL, srv.URL, srv.URL)
+	})
+	mux.HandleFunc("GET /jwks", func(w http.ResponseWriter, r *http.Request) {
+		key := signingKey.PublicKey
+		fmt.Fprintf(w, `{"keys":[{"kty":"RSA","kid":"test","alg":"RS256","use":"sig","n":%q,"e":%q}]}`,
+			base64.RawURLEncoding.EncodeToString(key.N.Bytes()),
+			base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes()))
 	})
 	mux.HandleFunc("POST /device", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -39,10 +95,11 @@ func fakeProvider(t *testing.T, docIssuerPath string) *httptest.Server {
 	})
 	mux.HandleFunc("GET /userinfo", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		switch r.Header.Get("Authorization") {
-		case "Bearer member":
+		bearer, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		switch tokenSubject(bearer) {
+		case "member":
 			fmt.Fprint(w, `{"sub":"a","groups":["other","rwe_users"]}`)
-		case "Bearer outsider":
+		case "outsider":
 			fmt.Fprint(w, `{"sub":"b","groups":["other"]}`)
 		default:
 			w.WriteHeader(http.StatusUnauthorized)
@@ -53,34 +110,41 @@ func fakeProvider(t *testing.T, docIssuerPath string) *httptest.Server {
 
 func TestNewGroupCheckerRejectsOtherIssuer(t *testing.T) {
 	srv := fakeProvider(t, "/application/o/other/")
-	if _, err := NewGroupChecker(t.Context(), srv.URL+issuerPath, "rwe_users"); err == nil {
+	if _, err := NewGroupChecker(t.Context(), srv.URL+issuerPath, "rwe-cli", "rwe_users"); err == nil {
 		t.Fatal("want an error for a document of another issuer")
 	}
 }
 
 func TestGroupChecker(t *testing.T) {
 	srv := fakeProvider(t, issuerPath)
-	c, err := NewGroupChecker(t.Context(), srv.URL+issuerPath, "rwe_users")
+	issuer := srv.URL + issuerPath
+	c, err := NewGroupChecker(t.Context(), issuer, "rwe-cli", "rwe_users")
 	if err != nil {
 		t.Fatal(err)
 	}
 
+	valid := time.Now().Add(time.Hour)
+	member := signedToken(t, issuer, "rwe-cli", "member", valid)
 	tests := []struct {
+		name  string
 		token string
 		want  error
 	}{
-		{"member", nil},
-		{"outsider", ErrMissingGroup},
-		{"expired", ErrInvalidToken},
+		{"member", member, nil},
+		{"outsider", signedToken(t, issuer, "rwe-cli", "outsider", valid), ErrMissingGroup},
+		{"issued to another app", signedToken(t, issuer, "wiki", "member", valid), ErrInvalidToken},
+		{"other issuer", signedToken(t, srv.URL+"/application/o/other/", "rwe-cli", "member", valid), ErrInvalidToken},
+		{"expired", signedToken(t, issuer, "rwe-cli", "member", time.Now().Add(-time.Minute)), ErrInvalidToken},
+		{"opaque", "member", ErrInvalidToken},
 	}
 	for _, tt := range tests {
 		if err := c.Check(t.Context(), tt.token); !errors.Is(err, tt.want) {
-			t.Errorf("Check(%q) = %v, want %v", tt.token, err, tt.want)
+			t.Errorf("%s: Check = %v, want %v", tt.name, err, tt.want)
 		}
 	}
 
 	srv.Close()
-	err = c.Check(t.Context(), "member")
+	err = c.Check(t.Context(), member)
 	if err == nil || errors.Is(err, ErrInvalidToken) || errors.Is(err, ErrMissingGroup) {
 		t.Errorf("Check with the provider down = %v, want an unavailable error", err)
 	}

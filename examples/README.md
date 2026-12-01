@@ -38,8 +38,9 @@ Both files accept `image`, `caches` and `artifacts`; unknown keys are an error.
 
 The server has no config file: `-addr` / `-data` flags, defaulting to `RWE_ADDR` / `RWE_DATA`,
 then `:8999` / `local_data`. `RWE_ENGINE` (or `-engine`) is `docker` (default) or `podman`. `RWE_TOKEN` (or `-token`) makes every request need
-`Authorization: Bearer <token>`; unset means no auth. `RWE_OIDC_ISSUER` and `RWE_OIDC_GROUP` (or
-`-oidc-issuer` / `-oidc-group`) also accept OAuth2 access tokens from that issuer for users in that group.
+`Authorization: Bearer <token>`; unset means no auth. `RWE_OIDC_ISSUER`, `RWE_OIDC_CLIENT_ID` and `RWE_OIDC_GROUP` (or
+`-oidc-issuer` / `-oidc-client-id` / `-oidc-group`) also accept OAuth2 access tokens that issuer gave
+to that client, for users in that group.
 `RWE_JOB_MEMORY` (or `-job-memory`, e.g. `2g`) caps each job's memory:
 it is the default for jobs that set none, and a job asking for more is rejected. Unset means no cap.
 `RWE_LOG_RETENTION` (or `-log-retention`, default `168h`) deletes a job's log that long after it
