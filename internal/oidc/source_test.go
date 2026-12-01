@@ -1,6 +1,7 @@
 package oidc
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -42,6 +43,20 @@ func TestStoredTokenSourceRefreshesAndSaves(t *testing.T) {
 	saved, err := store.Load(issuer)
 	if err != nil || saved.RefreshToken != "refresh-2" {
 		t.Fatalf("stored = %+v, %v; want the rotated refresh token", saved, err)
+	}
+}
+
+func TestStoredTokenSourceRefreshesAfterCancel(t *testing.T) {
+	srv := fakeProvider(t, issuerPath)
+	issuer := srv.URL + issuerPath
+	_, store := newTestSource(t, issuer, &oauth2.Token{AccessToken: "old", RefreshToken: "refresh-1", Expiry: time.Now().Add(-time.Minute)})
+
+	ctx, cancel := context.WithCancel(t.Context())
+	src := NewStoredTokenSource(ctx, issuer, "rwe-cli", store)
+	cancel()
+
+	if token, err := src.Token(); err != nil || token.AccessToken != "member-2" {
+		t.Fatalf("Token = %+v, %v; want a refresh after Ctrl-C so the job can still be cancelled", token, err)
 	}
 }
 
