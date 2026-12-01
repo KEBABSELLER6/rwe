@@ -20,7 +20,10 @@ import (
 
 const issuerPath = "/application/o/rwe/"
 
-var userinfoCalls atomic.Int64
+var (
+	userinfoCalls         atomic.Int64
+	beforeRefreshRejected func()
+)
 
 var signingKey = must(rsa.GenerateKey(rand.Reader, 2048))
 
@@ -92,6 +95,9 @@ func fakeProvider(t *testing.T, docIssuerPath string) *httptest.Server {
 		case r.FormValue("refresh_token") == "refresh-1":
 			fmt.Fprint(w, `{"access_token":"member-2","refresh_token":"refresh-2","token_type":"Bearer","expires_in":300}`)
 		default:
+			if beforeRefreshRejected != nil {
+				beforeRefreshRejected()
+			}
 			w.WriteHeader(http.StatusBadRequest)
 			fmt.Fprint(w, `{"error":"invalid_grant"}`)
 		}
