@@ -20,7 +20,7 @@ type StoredTokenSource struct {
 }
 
 func NewStoredTokenSource(ctx context.Context, issuer, clientID string, store TokenStore) *StoredTokenSource {
-	return &StoredTokenSource{ctx: ctx, issuer: issuer, clientID: clientID, store: store}
+	return &StoredTokenSource{ctx: context.WithoutCancel(ctx), issuer: issuer, clientID: clientID, store: store}
 }
 
 func (s *StoredTokenSource) Token() (*oauth2.Token, error) {
