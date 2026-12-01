@@ -175,7 +175,8 @@ Set `RWE_ENGINE=podman` in `/etc/rwe/server.env`, then `sudo systemctl daemon-re
 
 - The drop-in turns off `NoNewPrivileges` for the server (Podman needs the setuid `newuidmap` to set up
   rwe's user namespace) and hides home dirs except `/run/user/<uid>`. Jobs still get `no-new-privileges`.
-- Jobs see themselves as root; on the box that is the unprivileged `rwe` user, and files land owned by `rwe`.
+- Jobs run as root (`--user 0:0`, even when the image sets a `USER`); on the box that is the unprivileged
+  `rwe` user, and files land owned by `rwe`.
   Tools that refuse root (e.g. `initdb`) don't run, npm and pip print warnings.
 - A missing command exits 1 under Podman (its init logs `failed to exec pid1`), not 127 as under Docker.
 - Use full image names (`docker.io/library/node:26`): Podman resolves short names only through its alias list.
