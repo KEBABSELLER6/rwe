@@ -120,6 +120,25 @@ func (r blockingRunner) Run(ctx context.Context, spec service.RunSpec, logs io.W
 	return -1, ctx.Err()
 }
 
+type failingTokens struct{ err error }
+
+func (f failingTokens) Token() (*oauth2.Token, error) { return nil, f.err }
+
+func TestLoginErrorFailsAtOnce(t *testing.T) {
+	notLoggedIn := errors.New("not logged in, run rwe login")
+	c := New(newTestServerURL(t, lsRunner{}, "s3cret"), failingTokens{notLoggedIn})
+
+	var lines []string
+	start := time.Now()
+	_, err := c.FollowLogs(t.Context(), "some-job", func(line string) { lines = append(lines, line) })
+	if !errors.Is(err, notLoggedIn) || strings.Contains(err.Error(), "cannot reach") {
+		t.Errorf("err = %v, want the login error itself", err)
+	}
+	if len(lines) > 0 || time.Since(start) > reconnectDelay {
+		t.Errorf("lines = %q after %s, want no reconnect attempts", lines, time.Since(start))
+	}
+}
+
 func TestRunCancelStopsServerJob(t *testing.T) {
 	runner := blockingRunner{started: make(chan string, 1)}
 	c := newTestClientWith(t, runner)
