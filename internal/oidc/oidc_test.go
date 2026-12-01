@@ -101,6 +101,13 @@ func fakeProvider(t *testing.T, docIssuerPath string) *httptest.Server {
 			fmt.Fprint(w, `{"sub":"a","groups":["other","rwe_users"]}`)
 		case "outsider":
 			fmt.Fprint(w, `{"sub":"b","groups":["other"]}`)
+		case "single-group":
+			fmt.Fprint(w, `{"sub":"c","groups":"rwe_users"}`)
+		case "odd-groups":
+			fmt.Fprint(w, `{"sub":"d","groups":{"rwe_users":true}}`)
+		case "proxy-error":
+			w.WriteHeader(http.StatusBadGateway)
+			fmt.Fprint(w, "<html>Bad Gateway</html>")
 		default:
 			w.WriteHeader(http.StatusUnauthorized)
 		}
@@ -136,11 +143,19 @@ func TestGroupChecker(t *testing.T) {
 		{"other issuer", signedToken(t, srv.URL+"/application/o/other/", "rwe-cli", "member", valid), ErrInvalidToken},
 		{"expired", signedToken(t, issuer, "rwe-cli", "member", time.Now().Add(-time.Minute)), ErrInvalidToken},
 		{"opaque", "member", ErrInvalidToken},
+		{"revoked", signedToken(t, issuer, "rwe-cli", "revoked", valid), ErrInvalidToken},
+		{"groups as one string", signedToken(t, issuer, "rwe-cli", "single-group", valid), nil},
+		{"groups in another shape", signedToken(t, issuer, "rwe-cli", "odd-groups", valid), ErrMissingGroup},
 	}
 	for _, tt := range tests {
 		if err := c.Check(t.Context(), tt.token); !errors.Is(err, tt.want) {
 			t.Errorf("%s: Check = %v, want %v", tt.name, err, tt.want)
 		}
+	}
+
+	err = c.Check(t.Context(), signedToken(t, issuer, "rwe-cli", "proxy-error", valid))
+	if err == nil || errors.Is(err, ErrInvalidToken) || errors.Is(err, ErrMissingGroup) {
+		t.Errorf("Check with a 502 from userinfo = %v, want an unavailable error", err)
 	}
 
 	srv.Close()
