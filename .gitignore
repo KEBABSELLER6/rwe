@@ -2,3 +2,4 @@ local_data/
 bin/
 .rwe/
 dist/
+coverage.out
