@@ -1,5 +1,8 @@
 # rwe — Remote Workflow Engine
 
+[![CI](https://github.com/KEBABSELLER6/rwe/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KEBABSELLER6/rwe/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/KEBABSELLER6/rwe/graph/badge.svg)](https://codecov.io/gh/KEBABSELLER6/rwe)
+
 Run your builds and tests on a spare machine instead of your laptop.
 
 A coding agent edits files locally, then calls rwe to verify the change: rwe syncs the working tree
