@@ -12,6 +12,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,6 +28,10 @@ jobs:
       - run: make vet
       - run: make vulncheck
       - run: make test
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: coverage.out
+          use_oidc: true
       - name: runner and e2e tests on podman
         run: podman info && go test -race -count=1 -run TestDocker ./internal/runner/ && go test -race -count=1 ./e2e/
         env:
