@@ -1,5 +1,7 @@
 .PHONY: run test build vet fmt-check vulncheck
 
+.DEFAULT_GOAL := build
+
 VERSION ?= dev
 
 run:
