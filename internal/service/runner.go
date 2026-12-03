@@ -16,6 +16,7 @@ type RunSpec struct {
 	CPUs     float64
 	Caches   []CacheMount
 	Network  string
+	Workdir  string
 }
 
 const NetworkNone = "none"

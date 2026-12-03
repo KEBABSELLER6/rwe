@@ -43,6 +43,7 @@ type JobRequest struct {
 	Caches       []string
 	Artifacts    []string
 	Network      string
+	Workdir      string
 }
 
 type Job struct {
@@ -51,6 +52,7 @@ type Job struct {
 	Image       string           `json:"image"`
 	Command     []string         `json:"command"`
 	Caches      []string         `json:"caches,omitempty"`
+	Workdir     string           `json:"workdir,omitempty"`
 	Status      JobStatus        `json:"status"`
 	ExitCode    *int             `json:"exit_code,omitempty"`
 	Error       string           `json:"error,omitempty"`
@@ -153,6 +155,10 @@ func (s *JobService) Submit(req JobRequest) (Job, error) {
 	if err != nil {
 		return Job{}, err
 	}
+	if err := checkWorkdir(filesDir, req.Workdir); err != nil {
+		s.workspaces.Release(req.WorkspaceID)
+		return Job{}, err
+	}
 
 	job, err := s.newJob(req, filesDir)
 	if err != nil {
@@ -212,6 +218,14 @@ func (s *JobService) validate(req *JobRequest) error {
 	if err := validateCaches(req.Caches); err != nil {
 		return err
 	}
+	workdir, err := cleanName(req.Workdir)
+	if err != nil {
+		return fmt.Errorf("workdir: %w", err)
+	}
+	if workdir == "." {
+		workdir = ""
+	}
+	req.Workdir = workdir
 	artifacts, err := validateArtifacts(req.Artifacts)
 	if err != nil {
 		return err
@@ -241,6 +255,7 @@ func (s *JobService) newJob(req JobRequest, filesDir string) (Job, error) {
 		Image:       req.Image,
 		Command:     slices.Clone(req.Command),
 		Caches:      slices.Clone(req.Caches),
+		Workdir:     req.Workdir,
 		Status:      JobQueued,
 		CreatedAt:   time.Now(),
 	}
@@ -270,7 +285,23 @@ func (s *JobService) prepare(job *Job, req JobRequest, filesDir string) {
 		CPUs:     req.CPUs,
 		Caches:   s.cacheMounts(req.WorkspaceID, req.Caches),
 		Network:  req.Network,
+		Workdir:  req.Workdir,
 	}
+}
+
+func checkWorkdir(filesDir, workdir string) error {
+	if workdir == "" {
+		return nil
+	}
+	root, err := os.OpenRoot(filesDir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if info, err := root.Stat(workdir); err != nil || !info.IsDir() {
+		return fmt.Errorf("%w: workdir %q is not a directory in the workspace", ErrInvalidInput, workdir)
+	}
+	return nil
 }
 
 func (s *JobService) forget(id uuid.UUID) {

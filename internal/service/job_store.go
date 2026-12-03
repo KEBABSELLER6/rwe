@@ -121,6 +121,7 @@ func (s *JobService) requeue(job *Job, spec *requeueSpec) error {
 		Caches:       job.Caches,
 		Artifacts:    spec.Artifacts,
 		Network:      spec.Network,
+		Workdir:      job.Workdir,
 	}
 	if err := s.validate(&req); err != nil {
 		return fmt.Errorf("%w; requeue: %w", errServerRestarted, err)

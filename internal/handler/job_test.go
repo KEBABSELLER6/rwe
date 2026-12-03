@@ -78,6 +78,17 @@ func finalJob(t *testing.T, stream string) service.Job {
 	return job
 }
 
+func TestSubmitWithWorkdir(t *testing.T) {
+	srv := newTestServer(t)
+	ws := createWorkspace(t, srv, map[string]string{"apps/api/build.sh": "true"})
+
+	job := submit(t, srv, ws, `,"workdir":"apps/api"`)
+	followLogs(t, srv, job.ID.String())
+	if job.Workdir != "apps/api" {
+		t.Errorf("workdir = %q, want apps/api", job.Workdir)
+	}
+}
+
 func TestJobRequestsRejected(t *testing.T) {
 	srv := newTestServer(t)
 	ws := createWorkspace(t, srv, map[string]string{"a.txt": "a"})
@@ -93,6 +104,7 @@ func TestJobRequestsRejected(t *testing.T) {
 	}{
 		{"submit with stale expected_hash", "POST", jobsPath, `{"expected_hash":"` + stale + `","image":"img","command":["true"]}`, 409},
 		{"submit with typo'd key", "POST", jobsPath, `{"expected_hash":"` + ws.ManifestHash + `","image":"img","command":["true"],"timout_seconds":5}`, 400},
+		{"submit with missing workdir", "POST", jobsPath, `{"expected_hash":"` + ws.ManifestHash + `","image":"img","command":["true"],"workdir":"nope"}`, 400},
 		{"submit without command", "POST", jobsPath, `{"expected_hash":"` + ws.ManifestHash + `","image":"img"}`, 400},
 		{"submit with bad workspace id", "POST", "/workspaces/nope/jobs", `{"expected_hash":"` + ws.ManifestHash + `","image":"img","command":["true"]}`, 400},
 		{"get with bad id", "GET", "/jobs/nope", "", 400},
