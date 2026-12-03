@@ -82,7 +82,9 @@ func TestSubmitWithWorkdir(t *testing.T) {
 	srv := newTestServer(t)
 	ws := createWorkspace(t, srv, map[string]string{"apps/api/build.sh": "true"})
 
-	if job := submit(t, srv, ws, `,"workdir":"apps/api"`); job.Workdir != "apps/api" {
+	job := submit(t, srv, ws, `,"workdir":"apps/api"`)
+	followLogs(t, srv, job.ID.String())
+	if job.Workdir != "apps/api" {
 		t.Errorf("workdir = %q, want apps/api", job.Workdir)
 	}
 }
