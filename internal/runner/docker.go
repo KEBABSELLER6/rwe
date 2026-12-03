@@ -100,7 +100,6 @@ func (d *Docker) Run(ctx context.Context, spec service.RunSpec, logs io.Writer) 
 	if err := cmd.Start(); err != nil {
 		return -1, fmt.Errorf("start %s: %w", d.binary, err)
 	}
-	defer d.remove(spec.Name)
 
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
@@ -202,7 +201,7 @@ func (d *Docker) ranToExit(name string, code int) bool {
 	return started && state.Error == "" && state.ExitCode == code
 }
 
-func (d *Docker) remove(name string) {
+func (d *Docker) Remove(name string) {
 	ctx, cancel := context.WithTimeout(context.Background(), removeTimeout)
 	defer cancel()
 	start := time.Now()

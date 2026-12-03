@@ -19,10 +19,12 @@ import (
 )
 
 type fakeRunner struct {
-	run func(ctx context.Context, spec RunSpec, logs io.Writer) (int, error)
+	run    func(ctx context.Context, spec RunSpec, logs io.Writer) (int, error)
+	remove func(name string)
 
-	mu    sync.Mutex
-	specs []RunSpec
+	mu      sync.Mutex
+	specs   []RunSpec
+	removed []string
 }
 
 func (f *fakeRunner) Run(ctx context.Context, spec RunSpec, logs io.Writer) (int, error) {
@@ -30,6 +32,15 @@ func (f *fakeRunner) Run(ctx context.Context, spec RunSpec, logs io.Writer) (int
 	f.specs = append(f.specs, spec)
 	f.mu.Unlock()
 	return f.run(ctx, spec, logs)
+}
+
+func (f *fakeRunner) Remove(name string) {
+	f.mu.Lock()
+	f.removed = append(f.removed, name)
+	f.mu.Unlock()
+	if f.remove != nil {
+		f.remove(name)
+	}
 }
 
 type jobEnv struct {
@@ -280,6 +291,27 @@ func TestJob_RemovesReadOnlyCopy(t *testing.T) {
 
 	if _, err := os.Lstat(jobFiles); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("read-only job copy %s not removed: %v", jobFiles, err)
+	}
+}
+
+func TestJob_RemovesContainerInCleanupPhase(t *testing.T) {
+	env := newJobEnv(t, exitWith(0, nil, ""))
+	env.runner.remove = func(string) { time.Sleep(200 * time.Millisecond) }
+
+	job, err := env.jobs.Submit(env.request())
+	if err != nil {
+		t.Fatal(err)
+	}
+	job = waitFinished(t, env.jobs, job.ID)
+
+	env.runner.mu.Lock()
+	removed, specs := env.runner.removed, env.runner.specs
+	env.runner.mu.Unlock()
+	if len(removed) != 1 || removed[0] != specs[0].Name {
+		t.Errorf("removed = %v, want [%s]", removed, specs[0].Name)
+	}
+	if run, cleanup := job.PhasesMS["run"], job.PhasesMS["cleanup"]; run >= 200 || cleanup < 200 {
+		t.Errorf("phases run = %dms, cleanup = %dms; want the removal in cleanup", run, cleanup)
 	}
 }
 

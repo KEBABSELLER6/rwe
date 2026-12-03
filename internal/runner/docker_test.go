@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -36,6 +37,12 @@ func requireDocker(t *testing.T) {
 	}
 }
 
+func runJob(t *testing.T, d *Docker, s service.RunSpec, logs io.Writer) (int, error) {
+	t.Helper()
+	defer d.Remove(s.Name)
+	return d.Run(t.Context(), s, logs)
+}
+
 func spec(filesDir string, cmd ...string) service.RunSpec {
 	return service.RunSpec{
 		Name:     "rwe-test-" + uuid.NewV7().String(),
@@ -54,7 +61,7 @@ func TestDocker_RunsInWorkspace(t *testing.T) {
 	}
 
 	var logs bytes.Buffer
-	code, err := NewDocker(testEngine, testOwner).Run(t.Context(), spec(dir, "sh", "-c", "cat in.txt; echo oops >&2; echo built > out.txt"), &logs)
+	code, err := runJob(t, NewDocker(testEngine, testOwner), spec(dir, "sh", "-c", "cat in.txt; echo oops >&2; echo built > out.txt"), &logs)
 	if err != nil {
 		t.Fatalf("Run: %v\nlogs:\n%s", err, logs.String())
 	}
@@ -77,7 +84,7 @@ func TestDocker_RunsInWorkspace(t *testing.T) {
 func TestDocker_ExitCode(t *testing.T) {
 	requireDocker(t)
 
-	code, err := NewDocker(testEngine, testOwner).Run(t.Context(), spec(t.TempDir(), "sh", "-c", "exit 3"), &bytes.Buffer{})
+	code, err := runJob(t, NewDocker(testEngine, testOwner), spec(t.TempDir(), "sh", "-c", "exit 3"), &bytes.Buffer{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +99,7 @@ func TestDocker_TimeoutRemovesContainer(t *testing.T) {
 	s.Timeout = 3 * time.Second
 
 	start := time.Now()
-	_, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &bytes.Buffer{})
+	_, err := runJob(t, NewDocker(testEngine, testOwner), s, &bytes.Buffer{})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want DeadlineExceeded", err)
 	}
@@ -112,7 +119,7 @@ func TestDocker_BadImageIsError(t *testing.T) {
 	s.Image = "rwe-does-not-exist.invalid/nope:1"
 
 	var logs bytes.Buffer
-	_, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &logs)
+	_, err := runJob(t, NewDocker(testEngine, testOwner), s, &logs)
 	if err == nil {
 		t.Fatalf("expected error for missing image, logs:\n%s", logs.String())
 	}
@@ -150,7 +157,7 @@ func TestDocker_NetworkNone(t *testing.T) {
 	s := spec(t.TempDir(), "sh", "-c", "ls /sys/class/net")
 	s.Network = service.NetworkNone
 	var logs strings.Builder
-	code, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &logs)
+	code, err := runJob(t, NewDocker(testEngine, testOwner), s, &logs)
 	if err != nil || code != 0 {
 		t.Fatalf("code = %d, err = %v, logs:\n%s", code, err, logs.String())
 	}
@@ -172,7 +179,7 @@ func TestDocker_CachesAreWritableAndKept(t *testing.T) {
 	}
 
 	var logs bytes.Buffer
-	if code, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &logs); err != nil || code != 0 {
+	if code, err := runJob(t, NewDocker(testEngine, testOwner), s, &logs); err != nil || code != 0 {
 		t.Fatalf("Run = %d, %v\nlogs:\n%s", code, err, logs.String())
 	}
 	for _, p := range []string{filepath.Join(shared, "x"), filepath.Join(inWorkspace, "y")} {
@@ -188,7 +195,7 @@ func TestDocker_CommandExitCodesDockerAlsoUses(t *testing.T) {
 		s := spec(t.TempDir(), "sh", "-c", fmt.Sprintf("exit %d", want))
 
 		var logs bytes.Buffer
-		code, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &logs)
+		code, err := runJob(t, NewDocker(testEngine, testOwner), s, &logs)
 		if err != nil || code != want {
 			t.Errorf("Run = %d, %v; want %d, nil\nlogs:\n%s", code, err, want, logs.String())
 		}
@@ -204,7 +211,7 @@ func TestDocker_MissingCommandIsJobExit(t *testing.T) {
 	want := map[string]int{"docker": 127, "podman": 1}[testEngine]
 
 	var logs bytes.Buffer
-	code, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &logs)
+	code, err := runJob(t, NewDocker(testEngine, testOwner), s, &logs)
 	if err != nil || code != want {
 		t.Fatalf("Run = %d, %v; want %d, nil from the engine's init\nlogs:\n%s", code, err, want, logs.String())
 	}
@@ -219,7 +226,7 @@ func TestDocker_FailedStartIsError(t *testing.T) {
 	}
 
 	var logs bytes.Buffer
-	code, err := NewDocker(testEngine, testOwner).Run(t.Context(), s, &logs)
+	code, err := runJob(t, NewDocker(testEngine, testOwner), s, &logs)
 	if err == nil {
 		t.Fatalf("Run = %d, nil; want an error for a container that cannot start\nlogs:\n%s", code, logs.String())
 	}
@@ -315,7 +322,7 @@ func TestDocker_JobCanUseSharedSocket(t *testing.T) {
 	}
 
 	var logs strings.Builder
-	code, err := d.Run(t.Context(), spec(t.TempDir(), "sh", "-c", "test -S /var/run/docker.sock && test -w /var/run/docker.sock"), &logs)
+	code, err := runJob(t, d, spec(t.TempDir(), "sh", "-c", "test -S /var/run/docker.sock && test -w /var/run/docker.sock"), &logs)
 	if err != nil || code != 0 {
 		t.Fatalf("code = %d, err = %v, logs:\n%s", code, err, logs.String())
 	}

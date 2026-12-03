@@ -100,6 +100,7 @@ func (s *JobService) runWithLog(ctx context.Context, id uuid.UUID, spec RunSpec,
 		return -1, nil, err
 	}
 	code, runErr := s.runner.Run(ctx, spec, log)
+	defer s.runner.Remove(spec.Name)
 	t.done("run")
 	collected := s.collectArtifacts(filepath.Dir(s.logPath(id)), artifacts, log)
 	t.done("artifacts")

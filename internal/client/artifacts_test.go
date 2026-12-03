@@ -12,6 +12,8 @@ import (
 
 type buildRunner struct{}
 
+func (buildRunner) Remove(string) {}
+
 func (buildRunner) Run(_ context.Context, spec service.RunSpec, _ io.Writer) (int, error) {
 	os.MkdirAll(filepath.Join(spec.FilesDir, "dist"), 0o755)
 	os.WriteFile(filepath.Join(spec.FilesDir, "dist", "app"), []byte("binary"), 0o755)
