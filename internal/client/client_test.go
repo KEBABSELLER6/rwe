@@ -26,7 +26,7 @@ type lsRunner struct{}
 func (lsRunner) Remove(string) {}
 
 func (lsRunner) Run(ctx context.Context, spec service.RunSpec, logs io.Writer) (int, error) {
-	entries, err := os.ReadDir(spec.FilesDir)
+	entries, err := os.ReadDir(filepath.Join(spec.FilesDir, spec.Workdir))
 	if err != nil {
 		return 0, err
 	}
@@ -96,6 +96,24 @@ func TestRunSyncsAndStreamsLogs(t *testing.T) {
 	want := []string{"a.txt", "sub", "no trailing newline"}
 	if !slices.Equal(lines, want) {
 		t.Fatalf("lines = %q, want %q", lines, want)
+	}
+}
+
+func TestRunInWorkdir(t *testing.T) {
+	c := newTestClient(t)
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"a.txt": "a", "sub/b.txt": "b"})
+
+	var lines []string
+	_, rec, err := c.Run(t.Context(), dir, JobSpec{Image: "img", Command: []string{"ls"}, Workdir: "sub"}, func(l string) { lines = append(lines, l) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"b.txt", "no trailing newline"}; !slices.Equal(lines, want) {
+		t.Errorf("lines = %q, want %q", lines, want)
+	}
+	if rec.Dir != "sub" {
+		t.Errorf("record dir = %q, want sub", rec.Dir)
 	}
 }
 

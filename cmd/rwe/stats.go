@@ -50,7 +50,7 @@ func formatStats(runs []client.RunRecord) string {
 		}
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%.12s\t%s\t%s\n",
 			r.At.Local().Format("01-02 15:04:05"), runStatus(r), ms(r.TotalMS), ms(r.SyncMS), ms(r.QueueMS), run,
-			r.Files, sent, r.Hash, r.JobID, strings.Join(r.Command, " "))
+			r.Files, sent, r.Hash, r.JobID, runCommand(r))
 	}
 	w.Flush()
 
@@ -140,4 +140,12 @@ func timeSpent(runs []client.RunRecord) string {
 
 func ms(v int64) string {
 	return (time.Duration(v) * time.Millisecond).Round(100 * time.Millisecond).String()
+}
+
+func runCommand(r client.RunRecord) string {
+	cmd := strings.Join(r.Command, " ")
+	if r.Dir != "" {
+		return r.Dir + ": " + cmd
+	}
+	return cmd
 }
