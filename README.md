@@ -349,6 +349,11 @@ In the project's root:
   ```
 - **`rwe login` fails with 404 on the device page:** check the provider still has a device code flow
   set up; a provider update can reset it.
+- **"not logged in, run rwe login" although you logged in:** the OS keyring may be locked or out of
+  reach (e.g. over SSH, or in a process started without your desktop session's D-Bus), and rwe can't
+  tell that apart from no login. Unlock the keyring, or run `rwe` from your desktop session. If
+  `rwe login` says the token was saved in `~/.config/rwe/token.json (no OS keyring available)`, it
+  went to the file instead and works from there. Headless machines can use a [shared token](#shared-token).
 - **Every request gets 401 with OIDC:** the provider issues opaque access tokens; rwe needs signed JWTs.
 - **Testcontainers times out waiting for its container:** see the firewall note in
   [Sharing the engine socket](#sharing-the-engine-socket-with-jobs).
