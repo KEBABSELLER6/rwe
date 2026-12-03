@@ -335,6 +335,14 @@ In the project's root:
    rwe run -- make test
    ```
 
+### Projects with subfolders
+
+The MCP `run` tool takes a `dir`, e.g. `apps/api`, to run the command in that subfolder instead of
+starting it with `cd`. The whole project is still synced, so the command can reach files above it,
+and `.rwe.json`, caches and artifact paths stay relative to the project root. There is one
+`.rwe.json` per project: for a part that needs another image, the agent passes `image` too, and the
+caches of all parts go in the root `.rwe.json`. `rwe stats` shows the `dir` in front of the command.
+
 ## Troubleshooting
 
 - **`rwe version` shows the old version:** an older `rwe` comes first on `PATH` (`which -a rwe` lists
