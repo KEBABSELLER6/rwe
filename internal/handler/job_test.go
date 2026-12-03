@@ -20,12 +20,16 @@ import (
 
 type scriptRunner struct{}
 
+func (scriptRunner) Remove(string) {}
+
 func (scriptRunner) Run(ctx context.Context, spec service.RunSpec, logs io.Writer) (int, error) {
 	fmt.Fprint(logs, "hello\nworld\n")
 	return 0, os.WriteFile(filepath.Join(spec.FilesDir, "out.txt"), []byte("built"), 0o644)
 }
 
 type blockingRunner struct{ started chan struct{} }
+
+func (blockingRunner) Remove(string) {}
 
 func (r blockingRunner) Run(ctx context.Context, spec service.RunSpec, logs io.Writer) (int, error) {
 	close(r.started)

@@ -23,6 +23,8 @@ import (
 
 type lsRunner struct{}
 
+func (lsRunner) Remove(string) {}
+
 func (lsRunner) Run(ctx context.Context, spec service.RunSpec, logs io.Writer) (int, error) {
 	entries, err := os.ReadDir(spec.FilesDir)
 	if err != nil {
@@ -113,6 +115,8 @@ func TestRunSendsToken(t *testing.T) {
 }
 
 type blockingRunner struct{ started chan string }
+
+func (blockingRunner) Remove(string) {}
 
 func (r blockingRunner) Run(ctx context.Context, spec service.RunSpec, logs io.Writer) (int, error) {
 	r.started <- spec.Name
