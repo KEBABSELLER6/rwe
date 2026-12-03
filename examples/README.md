@@ -21,7 +21,7 @@ See [Caches](#caches) for ready-made ones per stack.
 ## Setup
 
 1. Start the server on the box (needs Docker), see [Running the server](../README.md#running-the-server).
-2. Install the client on your machine from a release, see [Install](../README.md#install), or `go install ./cmd/rwe` from this repo.
+2. Install the client on your machine from a release, see [Install the CLI](../README.md#install-the-cli).
 3. Write `~/.config/rwe/config.json` with the server address.
 4. Check it by verifying this repo: `rwe run -- make test` (exit code is the job's).
 5. In the project you want to verify, add `.rwe.json`, `.mcp.json` and the `AGENTS.md` snippet.
@@ -34,7 +34,7 @@ Later wins: built-in defaults (`http://localhost:8999`, `golang:1.27`) →
 Both files accept `image`, `caches` and `artifacts`; unknown keys are an error.
 `server`, `token`, `oidc_issuer` and `oidc_client_id` are accepted only in `~/.config/rwe/config.json`
 (or `RWE_URL` / `RWE_TOKEN`), so a cloned repo can't send your credentials to its own server; see
-[Running the server](../README.md#running-the-server).
+[Auth](../README.md#auth).
 
 The server has no config file: `-addr` / `-data` flags, defaulting to `RWE_ADDR` / `RWE_DATA`,
 then `:8999` / `local_data`. `RWE_ENGINE` (or `-engine`) is `docker` (default) or `podman`. `RWE_TOKEN` (or `-token`) makes every request need
