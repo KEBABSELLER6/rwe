@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.12.0](https://github.com/KEBABSELLER6/rwe/compare/v0.11.0...v0.12.0) (2026-12-03)
+
+
+### Features
+
+* dir argument for the MCP run tool ([#97](https://github.com/KEBABSELLER6/rwe/issues/97)) ([313e82f](https://github.com/KEBABSELLER6/rwe/commit/313e82f67d83e17c7d400c81b0eae862575181f6))
+* run a job in a workspace subdirectory ([#96](https://github.com/KEBABSELLER6/rwe/issues/96)) ([5b878d3](https://github.com/KEBABSELLER6/rwe/commit/5b878d360f6759f103a602a56bb11802010bb282))
+
+
+### Bug Fixes
+
+* count container removal in the cleanup phase ([#93](https://github.com/KEBABSELLER6/rwe/issues/93)) ([af35eec](https://github.com/KEBABSELLER6/rwe/commit/af35eeccd03dcc9074f3d69b7fc8c709c1c2e99e))
+
 ## [0.11.0](https://github.com/KEBABSELLER6/rwe/compare/v0.10.0...v0.11.0) (2026-12-03)
 
 
