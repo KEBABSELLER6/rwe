@@ -151,6 +151,7 @@ func TestJob_RunSpec(t *testing.T) {
 	req := env.request()
 	req.Memory = 1 << 30
 	req.Network = NetworkNone
+	req.Workdir = "gone/./deep/"
 
 	job, err := env.jobs.Submit(req)
 	if err != nil {
@@ -170,6 +171,9 @@ func TestJob_RunSpec(t *testing.T) {
 	}
 	if spec.Network != NetworkNone {
 		t.Errorf("network = %q, want none", spec.Network)
+	}
+	if spec.Workdir != "gone/deep" || job.Workdir != "gone/deep" {
+		t.Errorf("workdir = %q (job %q), want gone/deep", spec.Workdir, job.Workdir)
 	}
 }
 
@@ -330,6 +334,10 @@ func TestJob_SubmitRejects(t *testing.T) {
 		{"timeout too long", func(r *JobRequest) { r.Timeout = 2 * time.Hour }, ErrInvalidInput},
 		{"negative memory", func(r *JobRequest) { r.Memory = -1 }, ErrInvalidInput},
 		{"host network", func(r *JobRequest) { r.Network = "host" }, ErrInvalidInput},
+		{"workdir outside", func(r *JobRequest) { r.Workdir = "../x" }, ErrInvalidInput},
+		{"absolute workdir", func(r *JobRequest) { r.Workdir = "/etc" }, ErrInvalidInput},
+		{"missing workdir", func(r *JobRequest) { r.Workdir = "nope" }, ErrInvalidInput},
+		{"workdir is a file", func(r *JobRequest) { r.Workdir = "keep.txt" }, ErrInvalidInput},
 		{"unknown workspace", func(r *JobRequest) { r.WorkspaceID = uuid.NewV7() }, ErrNotFound},
 	}
 	for _, tt := range tests {

@@ -72,6 +72,7 @@ func TestJobStore_QueuedJobIsRequeued(t *testing.T) {
 	req.Caches = []string{"/tmp/.cache"}
 	req.Artifacts = []string{"out.txt"}
 	req.Network = NetworkNone
+	req.Workdir = "half"
 	job, err := before.Submit(req)
 	if err != nil {
 		t.Fatal(err)

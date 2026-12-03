@@ -166,6 +166,24 @@ func TestDocker_NetworkNone(t *testing.T) {
 	}
 }
 
+func TestDocker_Workdir(t *testing.T) {
+	requireDocker(t)
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s := spec(dir, "pwd")
+	s.Workdir = "sub"
+	var logs strings.Builder
+	code, err := runJob(t, NewDocker(testEngine, testOwner), s, &logs)
+	if err != nil || code != 0 {
+		t.Fatalf("code = %d, err = %v, logs:\n%s", code, err, logs.String())
+	}
+	if got := strings.TrimSpace(logs.String()); got != "/workspace/sub" {
+		t.Errorf("pwd = %q, want /workspace/sub", got)
+	}
+}
+
 func TestDocker_CachesAreWritableAndKept(t *testing.T) {
 	requireDocker(t)
 	files, shared, inWorkspace := t.TempDir(), t.TempDir(), t.TempDir()

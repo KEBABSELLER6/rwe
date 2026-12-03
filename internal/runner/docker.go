@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -132,7 +133,7 @@ func (d *Docker) runArgs(spec service.RunSpec) ([]string, error) {
 		"--security-opt", "no-new-privileges",
 		"--pids-limit", pidsLimit,
 		"--volume", filesDir + ":" + service.WorkspaceMount,
-		"--workdir", service.WorkspaceMount,
+		"--workdir", path.Join(service.WorkspaceMount, spec.Workdir),
 	}
 	if d.binary == "podman" {
 		args = append(args, "--user", "0:0")
