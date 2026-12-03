@@ -19,6 +19,7 @@ type RunRecord struct {
 	JobID       string           `json:"job_id,omitempty"`
 	Image       string           `json:"image"`
 	Command     []string         `json:"command"`
+	Dir         string           `json:"dir,omitempty"`
 	Hash        string           `json:"hash,omitempty"`
 	Status      JobStatus        `json:"status,omitempty"`
 	ExitCode    *int             `json:"exit_code,omitempty"`

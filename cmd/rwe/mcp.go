@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -35,7 +36,11 @@ func serveMCP(ctx context.Context, cfg config) error {
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"command":         map[string]any{"type": "string", "description": "Shell command, run with sh -c in the project root, e.g. \"make test\""},
+				"command": map[string]any{"type": "string", "description": "Shell command, run with sh -c in the project root (or in dir), e.g. \"make test\""},
+				"dir": map[string]any{
+					"type":        "string",
+					"description": "Subdirectory of the project to run the command in, e.g. \"apps/api\"; use it instead of starting the command with cd. The whole project is still synced, and .rwe.json and artifacts stay relative to the project root",
+				},
 				"image":           map[string]any{"type": "string", "description": "Container image, defaults to " + cfg.Image},
 				"timeout_seconds": map[string]any{"type": "integer", "description": "Job timeout; omit for the server default"},
 				"network": map[string]any{
@@ -56,6 +61,7 @@ func serveMCP(ctx context.Context, cfg config) error {
 				TimeoutSeconds int      `json:"timeout_seconds"`
 				Artifacts      []string `json:"artifacts"`
 				Network        string   `json:"network"`
+				Dir            string   `json:"dir"`
 			}
 			if err := json.Unmarshal(raw, &args); err != nil {
 				return "", err
@@ -66,12 +72,16 @@ func serveMCP(ctx context.Context, cfg config) error {
 			if args.Image == "" {
 				args.Image = cfg.Image
 			}
+			workdir, err := projectSubdir(cfg.dir, args.Dir)
+			if err != nil {
+				return "", err
+			}
 			if args.Artifacts == nil {
 				args.Artifacts = cfg.Artifacts
 			}
 
 			var tail lineTail
-			spec := client.JobSpec{Image: args.Image, Command: []string{"sh", "-c", args.Command}, TimeoutSeconds: args.TimeoutSeconds, Caches: cfg.Caches, Artifacts: args.Artifacts, Network: args.Network}
+			spec := client.JobSpec{Image: args.Image, Command: []string{"sh", "-c", args.Command}, TimeoutSeconds: args.TimeoutSeconds, Caches: cfg.Caches, Artifacts: args.Artifacts, Network: args.Network, Workdir: workdir}
 			job, rec, err := c.Run(ctx, cfg.dir, spec, tail.add)
 			if err != nil {
 				saveRun(cfg.dir, rec, err)
@@ -155,6 +165,24 @@ func statsTool(cfg config) mcp.Tool {
 			return formatStats(runs), nil
 		},
 	}
+}
+
+func projectSubdir(root, dir string) (string, error) {
+	if filepath.IsAbs(dir) {
+		rel, err := filepath.Rel(root, dir)
+		if err != nil {
+			return "", err
+		}
+		dir = rel
+	}
+	dir = filepath.Clean(dir)
+	if dir == "." {
+		return "", nil
+	}
+	if !filepath.IsLocal(dir) {
+		return "", fmt.Errorf("dir %q is outside the project %s", dir, root)
+	}
+	return filepath.ToSlash(dir), nil
 }
 
 type lineTail struct {

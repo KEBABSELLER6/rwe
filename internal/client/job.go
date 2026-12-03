@@ -29,6 +29,7 @@ type JobSpec struct {
 	Caches         []string `json:"caches,omitempty"`
 	Artifacts      []string `json:"artifacts,omitempty"`
 	Network        string   `json:"network,omitempty"`
+	Workdir        string   `json:"workdir,omitempty"`
 }
 
 type Job struct {
@@ -46,7 +47,7 @@ type Job struct {
 }
 
 func (c *Client) Run(ctx context.Context, dir string, spec JobSpec, emit func(line string)) (Job, RunRecord, error) {
-	rec := RunRecord{At: time.Now(), Image: spec.Image, Command: spec.Command}
+	rec := RunRecord{At: time.Now(), Image: spec.Image, Command: spec.Command, Dir: spec.Workdir}
 	synced, err := c.Sync(ctx, dir)
 	rec.SyncMS = time.Since(rec.At).Milliseconds()
 	if err != nil {

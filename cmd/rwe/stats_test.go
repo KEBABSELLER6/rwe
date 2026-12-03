@@ -14,7 +14,7 @@ func TestFormatStats(t *testing.T) {
 	runs := []client.RunRecord{
 		{At: at, JobID: "job-1", Command: []string{"sh", "-c", "make test"}, Hash: "aaaaaaaaaaaaaaaa", Status: client.JobPassed,
 			Files: 10, Created: true, SyncMS: 1000, QueueMS: 1000, PhasesMS: map[string]int64{"copy": 1000, "run": 5000}, TotalMS: 10000},
-		{At: at.Add(time.Minute), JobID: "job-2", Command: []string{"sh", "-c", "make vet"}, Status: client.JobFailed, ExitCode: &exit,
+		{At: at.Add(time.Minute), JobID: "job-2", Command: []string{"sh", "-c", "make vet"}, Dir: "apps/api", Status: client.JobFailed, ExitCode: &exit,
 			Files: 10, Uploaded: 1, SyncMS: 500, PhasesMS: map[string]int64{"run": 1500}, TotalMS: 2000},
 		{At: at.Add(90 * time.Second), JobID: "job-old", Command: []string{"true"}, Status: client.JobPassed, SyncMS: 0, TotalMS: 0},
 		{At: at.Add(2 * time.Minute), Command: []string{"ls"}, Error: "sync: connection refused", SyncMS: 100, TotalMS: 100},
@@ -27,6 +27,7 @@ func TestFormatStats(t *testing.T) {
 		"failed(2)",
 		"other 2s (16%), 1 runs without server phase timings, counted as other",
 		"aaaaaaaaaaaa  job-1",
+		"apps/api: sh -c make vet",
 		"errors (newest first):",
 		"sync: connection refused",
 	} {
