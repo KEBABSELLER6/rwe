@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/KEBABSELLER6/rwe/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KEBABSELLER6/rwe/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/KEBABSELLER6/rwe/graph/badge.svg)](https://codecov.io/gh/KEBABSELLER6/rwe)
+[![M8ven Score](https://m8ven.ai/badge/mcp/kebabseller6-rwe-qdup8z?v=0f9fe5a8b29c740d0cf24585a9678d8d)](https://m8ven.ai/mcp/kebabseller6-rwe-qdup8z?s=readme)
 
 Run your builds and tests on a spare machine instead of your laptop.
 
