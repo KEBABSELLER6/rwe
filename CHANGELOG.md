@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/KEBABSELLER6/rwe/compare/v0.12.0...v0.12.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/coreos/go-oidc/v3 to v3.22.0 ([#99](https://github.com/KEBABSELLER6/rwe/issues/99)) ([2d8c952](https://github.com/KEBABSELLER6/rwe/commit/2d8c952cb22908010412ffaf8e6323cb207f42ee))
+
 ## [0.12.0](https://github.com/KEBABSELLER6/rwe/compare/v0.11.0...v0.12.0) (2026-12-03)
 
 
