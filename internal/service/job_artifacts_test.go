@@ -235,3 +235,29 @@ func TestJob_CollectsArtifactGlobs(t *testing.T) {
 		t.Errorf("log %q does not mention the empty glob", log)
 	}
 }
+
+func TestJob_RemovesContainerBeforeCollectingArtifacts(t *testing.T) {
+	env := newJobEnv(t, func(_ context.Context, spec RunSpec, _ io.Writer) (int, error) {
+		os.MkdirAll(filepath.Join(spec.FilesDir, "dist"), 0o755)
+		os.WriteFile(filepath.Join(spec.FilesDir, "dist", "a.bin"), []byte("aa"), 0o644)
+		return -1, context.DeadlineExceeded
+	})
+	env.runner.remove = func(string) {
+		env.runner.mu.Lock()
+		filesDir := env.runner.specs[0].FilesDir
+		env.runner.mu.Unlock()
+		os.WriteFile(filepath.Join(filesDir, "dist", "late.bin"), []byte("bbb"), 0o644)
+	}
+
+	req := env.request()
+	req.Artifacts = []string{"dist/"}
+	job, err := env.jobs.Submit(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := waitFinished(t, env.jobs, job.ID)
+
+	if want := []Artifact{{Path: "dist", Size: 5}}; !slices.Equal(done.Artifacts, want) {
+		t.Errorf("artifacts = %v, want %v with the write made before removal", done.Artifacts, want)
+	}
+}

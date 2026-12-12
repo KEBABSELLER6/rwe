@@ -314,8 +314,9 @@ func TestJob_RemovesContainerInCleanupPhase(t *testing.T) {
 	if len(removed) != 1 || removed[0] != specs[0].Name {
 		t.Errorf("removed = %v, want [%s]", removed, specs[0].Name)
 	}
-	if run, cleanup := job.PhasesMS["run"], job.PhasesMS["cleanup"]; run >= 200 || cleanup < 200 {
-		t.Errorf("phases run = %dms, cleanup = %dms; want the removal in cleanup", run, cleanup)
+	run, artifacts, cleanup := job.PhasesMS["run"], job.PhasesMS["artifacts"], job.PhasesMS["cleanup"]
+	if run >= 200 || artifacts >= 200 || cleanup < 200 {
+		t.Errorf("phases run = %dms, artifacts = %dms, cleanup = %dms; want the removal in cleanup", run, artifacts, cleanup)
 	}
 }
 
