@@ -73,6 +73,7 @@ type JobLimits struct {
 	DefaultTimeout    time.Duration
 	MaxTimeout        time.Duration
 	QueueSize         int
+	MaxCaches         int
 	MaxMemory         int64
 	LogRetention      time.Duration
 	CacheRetention    time.Duration
@@ -84,6 +85,7 @@ var DefaultJobLimits = JobLimits{
 	DefaultTimeout:    10 * time.Minute,
 	MaxTimeout:        time.Hour,
 	QueueSize:         16,
+	MaxCaches:         8,
 	LogRetention:      7 * 24 * time.Hour,
 	CacheRetention:    30 * 24 * time.Hour,
 	ArtifactRetention: 24 * time.Hour,
@@ -215,7 +217,7 @@ func (s *JobService) validate(req *JobRequest) error {
 	case req.Network != "" && req.Network != NetworkNone:
 		return fmt.Errorf("%w: network must be empty or %q", ErrInvalidInput, NetworkNone)
 	}
-	if err := validateCaches(req.Caches); err != nil {
+	if err := validateCaches(req.Caches, s.limits.MaxCaches); err != nil {
 		return err
 	}
 	workdir, err := cleanName(req.Workdir)

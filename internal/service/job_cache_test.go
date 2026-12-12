@@ -28,7 +28,7 @@ func TestValidateCaches(t *testing.T) {
 		{"too many", strings.Fields("/a /b /c /d /e /f /g /h /i"), false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			err := validateCaches(tt.paths)
+			err := validateCaches(tt.paths, DefaultJobLimits.MaxCaches)
 			if tt.ok && err != nil {
 				t.Errorf("err = %v, want nil", err)
 			}
@@ -36,6 +36,13 @@ func TestValidateCaches(t *testing.T) {
 				t.Errorf("err = %v, want ErrInvalidInput", err)
 			}
 		})
+	}
+}
+
+func TestValidateCaches_Max(t *testing.T) {
+	paths := strings.Fields("/a /b /c /d /e /f /g /h /i")
+	if err := validateCaches(paths, len(paths)); err != nil {
+		t.Errorf("err = %v, want nil", err)
 	}
 }
 
