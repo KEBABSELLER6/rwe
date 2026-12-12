@@ -84,3 +84,4 @@ button { font: inherit; color: var(--fg); background: var(--row); border: 1px so
 .login { display: grid; gap: 8px; max-width: 320px; margin: 48px auto; }
 .login input { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
 .login .error { margin: 0; }
+.login .oidc { text-align: center; }

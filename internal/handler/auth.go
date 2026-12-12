@@ -30,6 +30,7 @@ type TokenChecker interface {
 type auth struct {
 	token   string
 	checker TokenChecker
+	login   BrowserLogin
 	key     []byte
 }
 
@@ -39,8 +40,13 @@ func RequireAuth(token string, checker TokenChecker, next http.Handler) http.Han
 	}
 	a := &auth{token: token, checker: checker, key: make([]byte, 32)}
 	rand.Read(a.key)
+	a.login, _ = checker.(BrowserLogin)
 
 	mux := http.NewServeMux()
+	if a.login != nil {
+		mux.HandleFunc("GET /ui/login/oidc", a.handleOIDCStart)
+		mux.HandleFunc("GET /ui/callback", a.handleOIDCCallback)
+	}
 	mux.HandleFunc("GET /ui/login", a.handleLoginPage)
 	mux.HandleFunc("POST /ui/login", a.handleLogin)
 	mux.HandleFunc("POST /ui/logout", handleLogout)
@@ -104,10 +110,15 @@ func deny(w http.ResponseWriter, status int, msg string) {
 type loginPage struct {
 	Next  string
 	Error string
+	OIDC  bool
+}
+
+func (a *auth) renderLogin(w http.ResponseWriter, r *http.Request, status int, next, msg string) {
+	renderPage(w, r, status, "login", loginPage{Next: next, Error: msg, OIDC: a.login != nil})
 }
 
 func (a *auth) handleLoginPage(w http.ResponseWriter, r *http.Request) {
-	renderPage(w, r, http.StatusOK, "login", loginPage{Next: safeNext(r.URL.Query().Get("next"))})
+	a.renderLogin(w, r, http.StatusOK, safeNext(r.URL.Query().Get("next")), "")
 }
 
 func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -117,21 +128,25 @@ func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
 		if msg == "" {
 			msg = "invalid token"
 		}
-		renderPage(w, r, status, "login", loginPage{Next: next, Error: msg})
+		a.renderLogin(w, r, status, next, msg)
 		return
 	}
 
+	a.startSession(w, r)
+	http.Redirect(w, r, next, http.StatusSeeOther)
+}
+
+func (a *auth) startSession(w http.ResponseWriter, r *http.Request) {
 	expires := time.Now().Add(sessionTTL)
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
-		Value:    a.sign(expires),
+		Value:    a.seal("", expires),
 		Path:     "/",
 		Expires:  expires,
 		HttpOnly: true,
 		Secure:   isHTTPS(r),
 		SameSite: http.SameSiteStrictMode,
 	})
-	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
 func handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -139,26 +154,43 @@ func handleLogout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/ui/login", http.StatusSeeOther)
 }
 
-func (a *auth) sign(expires time.Time) string {
-	exp := strconv.FormatInt(expires.Unix(), 10)
-	return exp + "." + hex.EncodeToString(a.mac(exp))
-}
-
 func (a *auth) validSession(r *http.Request) bool {
 	c, err := r.Cookie(sessionCookie)
 	if err != nil {
 		return false
 	}
-	exp, sig, ok := strings.Cut(c.Value, ".")
+	_, ok := a.open(c.Value)
+	return ok
+}
+
+func (a *auth) seal(payload string, expires time.Time) string {
+	msg := strconv.FormatInt(expires.Unix(), 10) + "." + payload
+	return msg + "." + hex.EncodeToString(a.mac(msg))
+}
+
+func (a *auth) open(value string) (string, bool) {
+	msg, sig, ok := cutLast(value, ".")
 	if !ok {
-		return false
+		return "", false
 	}
 	got, err := hex.DecodeString(sig)
-	if err != nil || !hmac.Equal(got, a.mac(exp)) {
-		return false
+	if err != nil || !hmac.Equal(got, a.mac(msg)) {
+		return "", false
 	}
+	exp, payload, _ := strings.Cut(msg, ".")
 	unix, err := strconv.ParseInt(exp, 10, 64)
-	return err == nil && time.Now().Before(time.Unix(unix, 0))
+	if err != nil || !time.Now().Before(time.Unix(unix, 0)) {
+		return "", false
+	}
+	return payload, true
+}
+
+func cutLast(s, sep string) (string, string, bool) {
+	i := strings.LastIndex(s, sep)
+	if i < 0 {
+		return s, "", false
+	}
+	return s[:i], s[i+len(sep):], true
 }
 
 func (a *auth) mac(msg string) []byte {

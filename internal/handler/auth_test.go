@@ -128,7 +128,7 @@ func TestSessionLogin(t *testing.T) {
 func TestSessionExpires(t *testing.T) {
 	a := &auth{key: []byte("k")}
 	req := httptest.NewRequest(http.MethodGet, "/jobs/x", nil)
-	req.AddCookie(&http.Cookie{Name: sessionCookie, Value: a.sign(time.Now().Add(-time.Minute))})
+	req.AddCookie(&http.Cookie{Name: sessionCookie, Value: a.seal("", time.Now().Add(-time.Minute))})
 	if a.validSession(req) {
 		t.Error("expired session is valid")
 	}
@@ -156,5 +156,115 @@ func TestSafeNext(t *testing.T) {
 		if got := safeNext(next); got != want {
 			t.Errorf("safeNext(%q) = %q, want %q", next, got, want)
 		}
+	}
+}
+
+type fakeLogin struct {
+	fakeChecker
+	verifier string
+}
+
+func (f *fakeLogin) AuthCodeURL(redirectURI, state, verifier string) string {
+	f.verifier = verifier
+	return "https://idp.example/authorize?" + url.Values{"state": {state}, "redirect_uri": {redirectURI}}.Encode()
+}
+
+func (f *fakeLogin) Exchange(_ context.Context, redirectURI, code, verifier string) (string, error) {
+	if verifier != f.verifier || redirectURI != "http://example.com/ui/callback" || code == "bad" {
+		return "", errors.New("invalid_grant")
+	}
+	return code, nil
+}
+
+func startOIDC(t *testing.T, h http.Handler) (state string, flow *http.Cookie) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/login/oidc?next=/ui/jobs/x", nil))
+	if rec.Code != http.StatusFound {
+		t.Fatalf("start = %d", rec.Code)
+	}
+	loc, err := url.Parse(rec.Header().Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookies := rec.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].SameSite != http.SameSiteLaxMode {
+		t.Fatalf("cookies = %+v", cookies)
+	}
+	return loc.Query().Get("state"), cookies[0]
+}
+
+func TestOIDCLogin(t *testing.T) {
+	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	h := RequireAuth("", &fakeLogin{fakeChecker: fakeChecker{"member": nil, "outsider": oidc.ErrMissingGroup}}, ok)
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/login", nil))
+	if !strings.Contains(rec.Body.String(), "/ui/login/oidc") {
+		t.Error("login page has no OIDC link")
+	}
+
+	callback := func(query string, flow *http.Cookie) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/ui/callback?"+query, nil)
+		if flow != nil {
+			req.AddCookie(flow)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	state, flow := startOIDC(t, h)
+	rec = callback("code=member&state="+state, flow)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "/ui/jobs/x") {
+		t.Fatalf("callback = %d %s", rec.Code, rec.Body)
+	}
+	var session *http.Cookie
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == sessionCookie {
+			session = c
+		}
+	}
+	if session == nil {
+		t.Fatal("no session cookie")
+	}
+	req := httptest.NewRequest(http.MethodGet, "/jobs/x", nil)
+	req.AddCookie(session)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Errorf("read with oidc session = %d", rec.Code)
+	}
+
+	tests := []struct {
+		name, query string
+		noFlow      bool
+		want        int
+	}{
+		{"no flow cookie", "code=member&state=" + state, true, http.StatusBadRequest},
+		{"wrong state", "code=member&state=other", false, http.StatusBadRequest},
+		{"provider error", "error=access_denied&state=" + state, false, http.StatusUnauthorized},
+		{"bad code", "code=bad&state=" + state, false, http.StatusUnauthorized},
+		{"missing group", "code=outsider&state=" + state, false, http.StatusForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cookie := flow
+			if tt.noFlow {
+				cookie = nil
+			}
+			if rec := callback(tt.query, cookie); rec.Code != tt.want {
+				t.Errorf("status = %d, want %d: %s", rec.Code, tt.want, rec.Body)
+			}
+		})
+	}
+}
+
+func TestNoOIDCLinkWithTokenOnly(t *testing.T) {
+	h := RequireAuth("s3cret", nil, http.NotFoundHandler())
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/login", nil))
+	if strings.Contains(rec.Body.String(), "/ui/login/oidc") {
+		t.Error("login page offers OIDC without an issuer")
 	}
 }

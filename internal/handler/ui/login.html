@@ -7,5 +7,6 @@
   <input type="hidden" name="next" value="{{.Next}}">
   {{with .Error}}<p class="error">{{.}}</p>{{end}}
   <button type="submit">log in</button>
+  {{if .OIDC}}<a href="/ui/login/oidc?next={{.Next}}" class="oidc">log in with OIDC</a>{{end}}
 </form>
 {{end}}
