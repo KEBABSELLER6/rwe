@@ -36,6 +36,7 @@ func main() {
 	dataDir := flag.String("data", envOr("RWE_DATA", "local_data"), "directory for workspaces and job logs (env RWE_DATA)")
 	jobMemory := flag.String("job-memory", envOr("RWE_JOB_MEMORY", ""), "memory cap per job, e.g. 2g; also the default when a job sets none (env RWE_JOB_MEMORY)")
 	logRetention := flag.String("log-retention", envOr("RWE_LOG_RETENTION", service.DefaultJobLimits.LogRetention.String()), "delete job logs this long after the job finished, e.g. 72h; 0 keeps them (env RWE_LOG_RETENTION)")
+	jobRetention := flag.String("job-retention", envOr("RWE_JOB_RETENTION", service.DefaultJobLimits.JobRetention.String()), "delete finished jobs with their logs and artifacts this long after they finished, e.g. 168h; 0 keeps them (env RWE_JOB_RETENTION)")
 	workspaceRetention := flag.String("workspace-retention", envOr("RWE_WORKSPACE_RETENTION", service.DefaultWorkspaceLimits.Retention.String()), "delete workspaces this long after their last sync or job, e.g. 168h; 0 keeps them (env RWE_WORKSPACE_RETENTION)")
 	cacheRetention := flag.String("cache-retention", envOr("RWE_CACHE_RETENTION", service.DefaultJobLimits.CacheRetention.String()), "delete shared caches this long after the last job that used them, e.g. 168h; 0 keeps them (env RWE_CACHE_RETENTION)")
 	artifactRetention := flag.String("artifact-retention", envOr("RWE_ARTIFACT_RETENTION", service.DefaultJobLimits.ArtifactRetention.String()), "delete job artifacts this long after the job finished, e.g. 72h; 0 keeps them (env RWE_ARTIFACT_RETENTION)")
@@ -71,6 +72,10 @@ func main() {
 	}
 	if limits.LogRetention, err = time.ParseDuration(*logRetention); err != nil {
 		slog.Error("invalid log retention", "value", *logRetention, "err", err)
+		os.Exit(2)
+	}
+	if limits.JobRetention, err = time.ParseDuration(*jobRetention); err != nil {
+		slog.Error("invalid job retention", "value", *jobRetention, "err", err)
 		os.Exit(2)
 	}
 	if limits.CacheRetention, err = time.ParseDuration(*cacheRetention); err != nil {
@@ -203,7 +208,7 @@ func run(addr, engine, runtime, engineSocket, dataDir, token, oidcIssuer, oidcCl
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
-	logger.Info("server started", "version", version, "addr", ln.Addr().String(), "engine", engine, "runtime", runtime, "engine_socket", engineSocket, "data", dataDir, "token_auth", token != "", "oidc_issuer", oidcIssuer, "oidc_client_id", oidcClientID, "oidc_group", oidcGroup, "workers", limits.Workers, "job_memory", limits.MaxMemory, "log_retention", limits.LogRetention, "workspace_retention", workspaceRetention, "cache_retention", limits.CacheRetention, "artifact_retention", limits.ArtifactRetention, "artifact_max_size", limits.ArtifactMaxSize)
+	logger.Info("server started", "version", version, "addr", ln.Addr().String(), "engine", engine, "runtime", runtime, "engine_socket", engineSocket, "data", dataDir, "token_auth", token != "", "oidc_issuer", oidcIssuer, "oidc_client_id", oidcClientID, "oidc_group", oidcGroup, "workers", limits.Workers, "job_memory", limits.MaxMemory, "log_retention", limits.LogRetention, "job_retention", limits.JobRetention, "workspace_retention", workspaceRetention, "cache_retention", limits.CacheRetention, "artifact_retention", limits.ArtifactRetention, "artifact_max_size", limits.ArtifactMaxSize)
 
 	var runErr error
 	select {

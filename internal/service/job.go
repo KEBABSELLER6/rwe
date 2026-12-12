@@ -77,6 +77,7 @@ type JobLimits struct {
 	MaxCaches         int
 	MaxMemory         int64
 	LogRetention      time.Duration
+	JobRetention      time.Duration
 	CacheRetention    time.Duration
 	ArtifactRetention time.Duration
 	ArtifactMaxSize   int64
@@ -89,6 +90,7 @@ var DefaultJobLimits = JobLimits{
 	Workers:           1,
 	MaxCaches:         8,
 	LogRetention:      7 * 24 * time.Hour,
+	JobRetention:      30 * 24 * time.Hour,
 	CacheRetention:    30 * 24 * time.Hour,
 	ArtifactRetention: 24 * time.Hour,
 	ArtifactMaxSize:   256 << 20,
