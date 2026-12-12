@@ -65,6 +65,10 @@ Jobs run as the server's user with `HOME=/tmp`, so tool caches usually live unde
 
 - A path under `/workspace` is kept per workspace, e.g. `/workspace/node_modules`.
 - Any other path is shared by every job on the server, which suits download and build caches.
+- With `RWE_WORKERS` above 1, jobs from different workspaces can write a shared cache at the same
+  time. Go, npm, pnpm, uv and Cargo caches are made for that. For a cache without its own locking
+  (e.g. Maven's `/tmp/.m2`), point the tool at a path under `/workspace` and cache that (Maven:
+  `-Dmaven.repo.local=/workspace/.m2`), or keep `RWE_WORKERS` at 1.
 - Docker creates missing parent directories of a cache path as root, and the job can't write
   there. If a tool also writes next to its cache, cache the parent instead (Go: `/go/pkg`, not
   `/go/pkg/mod`).

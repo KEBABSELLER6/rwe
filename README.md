@@ -55,8 +55,8 @@ and returns the exit code and log. Your laptop stays free; the old box in the co
 Known limits:
 
 - One job per workspace at a time: a sync while its job runs gets 409. With `RWE_WORKERS` above 1,
-  jobs from different workspaces run side by side, share the shared caches and each get up to
-  `RWE_JOB_MEMORY`.
+  jobs from different workspaces run side by side, share the shared caches
+  ([not every cache handles that](examples/#caches)) and each get up to `RWE_JOB_MEMORY`.
 - A server restart ends running jobs with status `error`. Queued jobs are queued again, unless their
   workspace changed or is gone.
 - Only the exec bit of a file is synced (files are 0644 or 0755). Symlinks are not synced; `rwe run`
