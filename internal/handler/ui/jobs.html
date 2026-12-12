@@ -1,0 +1,34 @@
+{{define "title"}}jobs{{end}}
+
+{{define "content"}}
+{{$ws := ""}}{{if not (isNil .Workspace)}}{{$ws = .Workspace.String}}{{end}}
+<nav class="filters">
+  <a href="/ui/{{if $ws}}?workspace={{$ws}}{{end}}" {{if not .Status}}class="active"{{end}}>all</a>
+  {{range .Statuses}}
+  <a href="/ui/?status={{.}}{{if $ws}}&workspace={{$ws}}{{end}}" {{if eq . $.Status}}class="active"{{end}}>{{.}}</a>
+  {{end}}
+  {{if $ws}}<span class="chip">workspace <code>{{short $.Workspace}}</code> <a href="/ui/{{if .Status}}?status={{.Status}}{{end}}" title="clear">×</a></span>{{end}}
+</nav>
+
+{{if .Jobs}}
+<table class="jobs">
+  <thead>
+    <tr><th>status</th><th>job</th><th>workspace</th><th>command</th><th>created</th><th>took</th></tr>
+  </thead>
+  <tbody>
+  {{range .Jobs}}
+    <tr>
+      <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
+      <td><code title="{{.ID}}">{{short .ID}}</code></td>
+      <td><a href="/ui/?workspace={{.WorkspaceID}}"><code title="{{.WorkspaceID}}">{{short .WorkspaceID}}</code></a></td>
+      <td class="command"><code title="{{join .Command " "}}">{{join .Command " "}}</code></td>
+      <td><time datetime="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}" title="{{.CreatedAt.Format "2006-01-02 15:04:05 MST"}}">{{ago .CreatedAt}}</time></td>
+      <td>{{took .DurationMS}}</td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="empty">No jobs.</p>
+{{end}}
+{{end}}
