@@ -1,0 +1,11 @@
+{{define "title"}}log in{{end}}
+
+{{define "content"}}
+<form method="post" action="/ui/login" class="login">
+  <label for="token">token</label>
+  <input id="token" name="token" type="password" autocomplete="current-password" required autofocus>
+  <input type="hidden" name="next" value="{{.Next}}">
+  {{with .Error}}<p class="error">{{.}}</p>{{end}}
+  <button type="submit">log in</button>
+</form>
+{{end}}

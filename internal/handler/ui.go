@@ -26,8 +26,9 @@ var (
 		"app.js":  readStatic("app.js", "text/javascript; charset=utf-8"),
 	}
 	uiPages = map[string]*template.Template{
-		"jobs": parsePage("jobs"),
-		"job":  parsePage("job"),
+		"jobs":  parsePage("jobs"),
+		"job":   parsePage("job"),
+		"login": parsePage("login"),
 	}
 )
 
@@ -67,7 +68,7 @@ func (h *UIHandler) HandleJobs(w http.ResponseWriter, r *http.Request) {
 	if len(filter.Statuses) == 1 {
 		page.Status = filter.Statuses[0]
 	}
-	renderPage(w, "jobs", page)
+	renderPage(w, r, http.StatusOK, "jobs", page)
 }
 
 func (h *UIHandler) HandleJob(w http.ResponseWriter, r *http.Request) {
@@ -81,7 +82,7 @@ func (h *UIHandler) HandleJob(w http.ResponseWriter, r *http.Request) {
 		uiError(w, err)
 		return
 	}
-	renderPage(w, "job", job)
+	renderPage(w, r, http.StatusOK, "job", job)
 }
 
 func (h *UIHandler) HandleStatic(w http.ResponseWriter, r *http.Request) {
@@ -104,13 +105,22 @@ func uiError(w http.ResponseWriter, err error) {
 	http.Error(w, msg, status)
 }
 
-func renderPage(w http.ResponseWriter, name string, data any) {
+type uiPage struct {
+	Session bool
+	Data    any
+}
+
+func renderPage(w http.ResponseWriter, r *http.Request, status int, name string, data any) {
+	_, err := r.Cookie(sessionCookie)
+	page := uiPage{Session: err == nil, Data: data}
+
 	var buf bytes.Buffer
-	if err := uiPages[name].ExecuteTemplate(&buf, "layout", data); err != nil {
+	if err := uiPages[name].ExecuteTemplate(&buf, "layout", page); err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
 	w.Write(buf.Bytes())
 }
 
