@@ -345,3 +345,47 @@ func TestDocker_JobCanUseSharedSocket(t *testing.T) {
 		t.Fatalf("code = %d, err = %v, logs:\n%s", code, err, logs.String())
 	}
 }
+
+func TestDocker_RuntimeArgs(t *testing.T) {
+	tests := []struct{ engine, runtime string }{
+		{"podman", "runsc"},
+		{"docker", "io.containerd.kata.v2"},
+	}
+	for _, tt := range tests {
+		d := NewDocker(tt.engine, testOwner)
+		if err := d.UseRuntime(t.Context(), tt.runtime); err != nil {
+			t.Fatalf("%s UseRuntime(%q) = %v", tt.engine, tt.runtime, err)
+		}
+		args, err := d.runArgs(spec("files", "true"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i := slices.Index(args, "--runtime"); i < 0 || args[i+1] != tt.runtime {
+			t.Errorf("%s args = %v; want --runtime %s", tt.engine, args, tt.runtime)
+		}
+	}
+}
+
+func TestDocker_NoRuntimeArgByDefault(t *testing.T) {
+	args, err := NewDocker("docker", testOwner).runArgs(spec("files", "true"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(args, "--runtime") {
+		t.Errorf("args = %v; want no --runtime", args)
+	}
+}
+
+func TestDocker_UseRuntimeChecksDockerRuntimes(t *testing.T) {
+	requireDocker(t)
+	if testEngine != "docker" {
+		t.Skip("runtime list is checked with docker only")
+	}
+	if err := NewDocker(testEngine, testOwner).UseRuntime(t.Context(), "runc"); err != nil {
+		t.Fatalf("UseRuntime(runc) = %v", err)
+	}
+	err := NewDocker(testEngine, testOwner).UseRuntime(t.Context(), "rwe-no-such-runtime")
+	if err == nil || !strings.Contains(err.Error(), `no runtime "rwe-no-such-runtime"`) || !strings.Contains(err.Error(), "runc") {
+		t.Fatalf("UseRuntime = %v; want an error listing the known runtimes", err)
+	}
+}
