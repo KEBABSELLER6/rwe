@@ -269,6 +269,12 @@ sudo systemctl daemon-reload && sudo systemctl restart rwe
   cd /tmp && sudo -H -u rwe XDG_RUNTIME_DIR=/run/user/$(id -u rwe) podman login --authfile /var/lib/rwe/containers/auth.json ghcr.io -u <user>
   ```
 
+## Sandboxed runtimes
+
+Jobs run under the engine's default runtime (runc), so a normal Docker install works as is. To run
+them under [gVisor](https://gvisor.dev) or [Kata Containers](https://katacontainers.io) instead,
+register the runtime with the engine and set `RWE_RUNTIME` to its name, e.g. `runsc` or `kata`.
+
 ## Sharing the engine socket with jobs
 
 Off by default. Tools like Testcontainers start their own containers and need the engine's socket.
