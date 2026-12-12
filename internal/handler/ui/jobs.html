@@ -19,10 +19,10 @@
   {{range .Jobs}}
     <tr>
       <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
-      <td><code title="{{.ID}}">{{short .ID}}</code></td>
+      <td><a href="/ui/jobs/{{.ID}}"><code title="{{.ID}}">{{short .ID}}</code></a></td>
       <td><a href="/ui/?workspace={{.WorkspaceID}}"><code title="{{.WorkspaceID}}">{{short .WorkspaceID}}</code></a></td>
       <td class="command"><code title="{{join .Command " "}}">{{join .Command " "}}</code></td>
-      <td><time datetime="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}" title="{{.CreatedAt.Format "2006-01-02 15:04:05 MST"}}">{{ago .CreatedAt}}</time></td>
+      <td>{{template "time" .CreatedAt}}</td>
       <td>{{took .DurationMS}}</td>
     </tr>
   {{end}}
