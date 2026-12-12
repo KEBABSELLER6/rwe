@@ -27,6 +27,8 @@ import (
 const (
 	pidsLimit     = "1024"
 	removeTimeout = 30 * time.Second
+	stopGrace     = 10 * time.Second
+	clientExit    = 5 * time.Second
 	checkTimeout  = 10 * time.Second
 	ownerLabel    = "rwe.owner"
 	jobSocket     = "/var/run/docker.sock"
@@ -40,10 +42,11 @@ type Docker struct {
 	socket    string
 	socketGID uint32
 	runtime   string
+	stopGrace time.Duration
 }
 
 func NewDocker(binary, owner string) *Docker {
-	return &Docker{binary: binary, owner: owner}
+	return &Docker{binary: binary, owner: owner, stopGrace: stopGrace}
 }
 
 func (d *Docker) ShareSocket(path string) error {
@@ -135,10 +138,24 @@ func (d *Docker) Run(ctx context.Context, spec service.RunSpec, logs io.Writer) 
 	case err := <-done:
 		return d.exitCode(spec.Name, err)
 	case <-ctx.Done():
-		cmd.Process.Kill()
-		<-done
+		d.stop(spec.Name, cmd, done)
 		return -1, fmt.Errorf("job %s stopped: %w", spec.Name, ctx.Err())
 	}
+}
+
+func (d *Docker) stop(name string, client *exec.Cmd, done <-chan error) {
+	ctx, cancel := context.WithTimeout(context.Background(), d.stopGrace+removeTimeout)
+	defer cancel()
+	grace := strconv.Itoa(int(d.stopGrace.Seconds()))
+	if exec.CommandContext(ctx, d.binary, "stop", "--time", grace, name).Run() == nil {
+		select {
+		case <-done:
+			return
+		case <-time.After(clientExit):
+		}
+	}
+	client.Process.Kill()
+	<-done
 }
 
 func (d *Docker) runArgs(spec service.RunSpec) ([]string, error) {
