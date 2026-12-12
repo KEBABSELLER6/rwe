@@ -33,6 +33,8 @@ and returns the exit code and log. Your laptop stays free; the old box in the co
   last 100 log lines), `logs` (read any part of a job's log) and `stats` (recent runs, see below).
 - **Caches and artifacts:** directories listed as `caches` in `.rwe.json` are kept between jobs
   ([BENCHMARKS.md](BENCHMARKS.md)); files listed as `artifacts` come back to `.rwe/artifacts/<job>/`.
+- **Web UI:** the server shows its jobs at `/ui/`: status, details, artifacts and the live log
+  ([Web UI](#web-ui)).
 - **Run history:** every `rwe run` and MCP `run` adds a record to `.rwe/runs.jsonl` in the project:
   command, image, workspace hash, status, and how long sync, queue, copy, run, artifacts and cleanup
   took. The newest 50 are kept. `rwe stats [-n 20]` and the MCP `stats` tool summarize them. The
@@ -210,6 +212,25 @@ rwe login
   can keep using `RWE_TOKEN`.
 - A `.rwe.json` with `token`, `server` or `oidc_*` is an error, since project files get committed.
 
+## Web UI
+
+Open the server in a browser: `/` goes to `/ui/`, the list of jobs (newest first, filter by status
+or workspace). A job's page has its details, artifacts to download and its log, live while it runs.
+
+With auth on, the UI asks you to log in first:
+
+- **Token:** paste `RWE_TOKEN` (or any token the API accepts).
+- **OIDC:** with `RWE_OIDC_ISSUER` set, "log in with OIDC" signs you in with the provider. It uses the
+  same client and group as `rwe login`. Add `https://<rwe host>/ui/callback` to the client's redirect
+  URIs and allow the authorization code grant (with PKCE; it stays a public client, no secret).
+  Some providers refuse `http://localhost` redirect URIs; for a local test use
+  `http://127.0.0.1:8999/ui/callback` and open the UI on `127.0.0.1`.
+
+The login sets a session cookie for 7 days. It only works for reading (pages, the job list, logs and
+artifacts); anything that changes state still needs a Bearer token. A server restart logs everyone out.
+Behind a TLS proxy, pass `X-Forwarded-Proto: https` so the cookie is marked `Secure` and the OIDC
+redirect URI uses `https`.
+
 ## Network access
 
 Even with auth, only your network should reach rwe. Either firewall the port:
@@ -373,6 +394,10 @@ caches of all parts go in the root `.rwe.json`. `rwe stats` shows the `dir` in f
   `rwe login` says the token was saved in `~/.config/rwe/token.json (no OS keyring available)`, it
   went to the file instead and works from there. Headless machines can use a [shared token](#shared-token).
 - **Every request gets 401 with OIDC:** the provider issues opaque access tokens; rwe needs signed JWTs.
+  In the UI this shows as "provider returned an invalid token" after the OIDC login.
+- **The OIDC login in the UI fails at the provider with a redirect URI error:** the redirect URI must
+  match exactly, scheme and host included. rwe builds it from the address in your browser's URL bar
+  and `X-Forwarded-Proto`.
 - **Testcontainers times out waiting for its container:** see the firewall note in
   [Sharing the engine socket](#sharing-the-engine-socket-with-jobs).
 
