@@ -26,9 +26,9 @@ and returns the exit code and log. Your laptop stays free; the old box in the co
   on the server. Git projects send tracked plus untracked, non-ignored files.
 - **Pinned jobs:** each job carries the manifest hash the client synced. The server rejects the job
   if the workspace doesn't match, so a job never runs on a mix of old and new files.
-- **Jobs:** one at a time, queued on the server, each in a new Docker or rootless Podman container with
-  the workspace mounted. Logs stream back live over SSE. If the connection drops, the client reconnects
-  for up to 2 minutes and carries on where it left off.
+- **Jobs:** queued on the server, `RWE_WORKERS` at a time (default 1), each in a new Docker or
+  rootless Podman container with the workspace mounted. Logs stream back live over SSE. If the
+  connection drops, the client reconnects for up to 2 minutes and carries on where it left off.
 - **Agents:** `rwe mcp` is a stdio MCP server with three tools: `run` (sync, run, return status and the
   last 100 log lines), `logs` (read any part of a job's log) and `stats` (recent runs, see below).
 - **Caches and artifacts:** directories listed as `caches` in `.rwe.json` are kept between jobs
@@ -54,7 +54,9 @@ and returns the exit code and log. Your laptop stays free; the old box in the co
 
 Known limits:
 
-- One job at a time on the server, and one per workspace: a sync while its job runs gets 409.
+- One job per workspace at a time: a sync while its job runs gets 409. With `RWE_WORKERS` above 1,
+  jobs from different workspaces run side by side, share the shared caches and each get up to
+  `RWE_JOB_MEMORY`.
 - A server restart ends running jobs with status `error`. Queued jobs are queued again, unless their
   workspace changed or is gone.
 - Only the exec bit of a file is synced (files are 0644 or 0755). Symlinks are not synced; `rwe run`

@@ -7,20 +7,35 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 	"uuid"
 )
 
 func (s *JobService) Start(ctx context.Context) {
+	var wg sync.WaitGroup
+	for range max(s.limits.Workers, 1) {
+		wg.Go(func() { s.work(ctx) })
+	}
 	s.prune(time.Now())
 	prune := time.NewTicker(pruneInterval)
 	defer prune.Stop()
 	for {
 		select {
 		case <-ctx.Done():
+			wg.Wait()
 			return
 		case now := <-prune.C:
 			s.prune(now)
+		}
+	}
+}
+
+func (s *JobService) work(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
 		case id := <-s.queue:
 			s.run(ctx, id)
 		}
