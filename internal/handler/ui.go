@@ -1,0 +1,147 @@
+package handler
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"fmt"
+	"html/template"
+	"net/http"
+	"strings"
+	"time"
+	"uuid"
+
+	"github.com/KEBABSELLER6/rwe/internal/service"
+)
+
+//go:embed ui
+var uiFS embed.FS
+
+var (
+	uiCSS        = mustRead("ui/app.css")
+	uiCSSVersion = contentVersion(uiCSS)
+	uiPages      = map[string]*template.Template{
+		"jobs": parsePage("jobs"),
+	}
+)
+
+var uiStatuses = []service.JobStatus{
+	service.JobQueued, service.JobRunning, service.JobPassed, service.JobFailed,
+	service.JobTimeout, service.JobError, service.JobCancelled,
+}
+
+type UIHandler struct {
+	jobs JobService
+}
+
+func NewUIHandler(jobs JobService) *UIHandler {
+	return &UIHandler{jobs: jobs}
+}
+
+type jobsPage struct {
+	Jobs      []service.Job
+	Workspace uuid.UUID
+	Status    service.JobStatus
+	Statuses  []service.JobStatus
+}
+
+func (h *UIHandler) HandleJobs(w http.ResponseWriter, r *http.Request) {
+	filter, err := parseJobFilter(r.URL.Query())
+	if err != nil {
+		uiError(w, err)
+		return
+	}
+	jobs, err := h.jobs.List(filter)
+	if err != nil {
+		uiError(w, err)
+		return
+	}
+
+	page := jobsPage{Jobs: jobs, Workspace: filter.WorkspaceID, Statuses: uiStatuses}
+	if len(filter.Statuses) == 1 {
+		page.Status = filter.Statuses[0]
+	}
+	renderPage(w, "jobs", page)
+}
+
+func (h *UIHandler) HandleCSS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	w.Write(uiCSS)
+}
+
+func uiError(w http.ResponseWriter, err error) {
+	status := statusFor(err)
+	msg := err.Error()
+	if status >= http.StatusInternalServerError {
+		msg = "internal error"
+	}
+	http.Error(w, msg, status)
+}
+
+func renderPage(w http.ResponseWriter, name string, data any) {
+	var buf bytes.Buffer
+	if err := uiPages[name].ExecuteTemplate(&buf, "layout", data); err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(buf.Bytes())
+}
+
+func parsePage(name string) *template.Template {
+	return template.Must(template.New(name).Funcs(uiFuncs).ParseFS(uiFS, "ui/layout.html", "ui/"+name+".html"))
+}
+
+var uiFuncs = template.FuncMap{
+	"cssVersion": func() string { return uiCSSVersion },
+	"short":      shortID,
+	"join":       strings.Join,
+	"ago":        ago,
+	"took":       took,
+	"isNil":      func(id uuid.UUID) bool { return id == uuid.Nil() },
+}
+
+func shortID(id uuid.UUID) string {
+	s := id.String()
+	return s[len(s)-8:]
+}
+
+func ago(t time.Time) string {
+	d := time.Since(t)
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%ds ago", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("%dm ago", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%dh ago", int(d.Hours()))
+	default:
+		return fmt.Sprintf("%dd ago", int(d.Hours()/24))
+	}
+}
+
+func took(ms int64) string {
+	if ms == 0 {
+		return "—"
+	}
+	d := time.Duration(ms) * time.Millisecond
+	if d < time.Minute {
+		return d.Round(100 * time.Millisecond).String()
+	}
+	return d.Round(time.Second).String()
+}
+
+func mustRead(name string) []byte {
+	b, err := uiFS.ReadFile(name)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+func contentVersion(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:4])
+}

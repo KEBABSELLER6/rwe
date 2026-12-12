@@ -9,6 +9,7 @@ func NewRouter(ws WorkspaceService, jobs JobService, logger *slog.Logger) http.H
 	eh := NewErrorHandler(logger)
 	workspaceHandler := NewWorkspaceHandler(ws, eh)
 	jobHandler := NewJobHandler(jobs, eh)
+	uiHandler := NewUIHandler(jobs)
 
 	mux := http.NewServeMux()
 
@@ -21,6 +22,11 @@ func NewRouter(ws WorkspaceService, jobs JobService, logger *slog.Logger) http.H
 	mux.HandleFunc("GET /jobs/{id}/logs", jobHandler.HandleLogs)
 	mux.HandleFunc("GET /jobs/{id}/artifacts", jobHandler.HandleArtifacts)
 	mux.HandleFunc("DELETE /jobs/{id}", jobHandler.HandleCancel)
+
+	mux.Handle("GET /{$}", http.RedirectHandler("/ui/", http.StatusFound))
+	mux.Handle("GET /ui", http.RedirectHandler("/ui/", http.StatusFound))
+	mux.HandleFunc("GET /ui/{$}", uiHandler.HandleJobs)
+	mux.HandleFunc("GET /ui/static/app.css", uiHandler.HandleCSS)
 
 	return mux
 }
