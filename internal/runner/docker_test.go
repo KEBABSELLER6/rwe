@@ -113,6 +113,38 @@ func TestDocker_TimeoutRemovesContainer(t *testing.T) {
 	}
 }
 
+func TestDocker_TimeoutLetsJobCleanUp(t *testing.T) {
+	requireDocker(t)
+	s := spec(t.TempDir(), "sh", "-c", `trap "echo cleaned up; exit 0" TERM; sleep 300 & wait`)
+	s.Timeout = 2 * time.Second
+
+	var logs bytes.Buffer
+	_, err := runJob(t, NewDocker(testEngine, testOwner), s, &logs)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want DeadlineExceeded", err)
+	}
+	if !strings.Contains(logs.String(), "cleaned up") {
+		t.Errorf("trap output missing from logs:\n%s", logs.String())
+	}
+}
+
+func TestDocker_TimeoutKillsJobIgnoringStop(t *testing.T) {
+	requireDocker(t)
+	d := NewDocker(testEngine, testOwner)
+	d.stopGrace = time.Second
+	s := spec(t.TempDir(), "sh", "-c", `trap "" TERM; sleep 300`)
+	s.Timeout = 2 * time.Second
+
+	start := time.Now()
+	_, err := runJob(t, d, s, &bytes.Buffer{})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want DeadlineExceeded", err)
+	}
+	if took := time.Since(start); took > 20*time.Second {
+		t.Errorf("stop took %v", took)
+	}
+}
+
 func TestDocker_BadImageIsError(t *testing.T) {
 	requireDocker(t)
 	s := spec(t.TempDir(), "true")
