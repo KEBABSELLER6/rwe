@@ -91,6 +91,7 @@ func (s *JobService) run(ctx context.Context, id uuid.UUID) {
 
 func (s *JobService) runOnCopy(ctx context.Context, id uuid.UUID, spec RunSpec, artifacts []string, t *phaseTimer) (int, []Artifact, error) {
 	filesDir := s.jobFilesDir(id)
+	defer s.useCaches(spec.Caches)()
 	defer func() {
 		forceRemoveAll(filesDir)
 		t.done("cleanup")

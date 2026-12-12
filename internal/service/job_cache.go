@@ -58,6 +58,23 @@ func inWorkspace(p string) bool {
 	return strings.HasPrefix(p, WorkspaceMount+"/")
 }
 
+func (s *JobService) useCaches(mounts []CacheMount) (release func()) {
+	s.cacheMu.Lock()
+	defer s.cacheMu.Unlock()
+	for _, m := range mounts {
+		s.cacheUsers[m.HostDir]++
+	}
+	return func() {
+		s.cacheMu.Lock()
+		defer s.cacheMu.Unlock()
+		for _, m := range mounts {
+			if s.cacheUsers[m.HostDir]--; s.cacheUsers[m.HostDir] == 0 {
+				delete(s.cacheUsers, m.HostDir)
+			}
+		}
+	}
+}
+
 func prepareCaches(mounts []CacheMount, filesDir string) error {
 	now := time.Now()
 	for _, m := range mounts {
