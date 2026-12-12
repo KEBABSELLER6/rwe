@@ -21,9 +21,11 @@ import (
 var uiFS embed.FS
 
 var (
-	uiCSS        = mustRead("ui/app.css")
-	uiCSSVersion = contentVersion(uiCSS)
-	uiPages      = map[string]*template.Template{
+	uiStatic = map[string]staticFile{
+		"app.css": readStatic("app.css", "text/css; charset=utf-8"),
+		"app.js":  readStatic("app.js", "text/javascript; charset=utf-8"),
+	}
+	uiPages = map[string]*template.Template{
 		"jobs": parsePage("jobs"),
 		"job":  parsePage("job"),
 	}
@@ -82,10 +84,15 @@ func (h *UIHandler) HandleJob(w http.ResponseWriter, r *http.Request) {
 	renderPage(w, "job", job)
 }
 
-func (h *UIHandler) HandleCSS(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+func (h *UIHandler) HandleStatic(w http.ResponseWriter, r *http.Request) {
+	f, ok := uiStatic[r.PathValue("name")]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", f.contentType)
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	w.Write(uiCSS)
+	w.Write(f.body)
 }
 
 func uiError(w http.ResponseWriter, err error) {
@@ -112,14 +119,14 @@ func parsePage(name string) *template.Template {
 }
 
 var uiFuncs = template.FuncMap{
-	"cssVersion": func() string { return uiCSSVersion },
-	"short":      shortID,
-	"join":       strings.Join,
-	"ago":        ago,
-	"took":       took,
-	"size":       size,
-	"phases":     phases,
-	"isNil":      func(id uuid.UUID) bool { return id == uuid.Nil() },
+	"static": staticURL,
+	"short":  shortID,
+	"join":   strings.Join,
+	"ago":    ago,
+	"took":   took,
+	"size":   size,
+	"phases": phases,
+	"isNil":  func(id uuid.UUID) bool { return id == uuid.Nil() },
 }
 
 func shortID(id uuid.UUID) string {
@@ -171,15 +178,21 @@ func size(n int64) string {
 	}
 }
 
-func mustRead(name string) []byte {
-	b, err := uiFS.ReadFile(name)
+type staticFile struct {
+	body        []byte
+	contentType string
+	version     string
+}
+
+func readStatic(name, contentType string) staticFile {
+	body, err := uiFS.ReadFile("ui/" + name)
 	if err != nil {
 		panic(err)
 	}
-	return b
+	sum := sha256.Sum256(body)
+	return staticFile{body: body, contentType: contentType, version: hex.EncodeToString(sum[:4])}
 }
 
-func contentVersion(b []byte) string {
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:4])
+func staticURL(name string) string {
+	return "/ui/static/" + name + "?v=" + uiStatic[name].version
 }

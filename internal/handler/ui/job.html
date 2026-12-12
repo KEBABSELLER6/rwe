@@ -24,4 +24,7 @@
   {{range .}}<li><code>{{.Path}}</code> <span class="muted">{{size .Size}}</span></li>{{end}}
 </ul>
 {{end}}
+
+<h2>log</h2>
+<pre id="log" class="log" data-src="/jobs/{{.ID}}/logs"{{if not .Status.Finished}} data-live{{end}}></pre>
 {{end}}

@@ -98,18 +98,48 @@ func TestRootRedirectsToUI(t *testing.T) {
 	}
 }
 
-func TestCSSIsCached(t *testing.T) {
+func TestStaticFiles(t *testing.T) {
 	srv := newTestServer(t)
-	resp, err := http.Get(srv.URL + "/ui/static/app.css")
-	if err != nil {
-		t.Fatal(err)
+	for name, contentType := range map[string]string{"app.css": "text/css", "app.js": "text/javascript"} {
+		resp, err := http.Get(srv.URL + staticURL(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("%s = %d", name, resp.StatusCode)
+		}
+		if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, contentType) {
+			t.Errorf("%s content-type = %q", name, ct)
+		}
+		if cc := resp.Header.Get("Cache-Control"); !strings.Contains(cc, "immutable") {
+			t.Errorf("%s cache-control = %q", name, cc)
+		}
 	}
-	resp.Body.Close()
-	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/css") {
-		t.Errorf("content-type = %q", ct)
+	if status, _ := do(t, "GET", srv.URL+"/ui/static/nope.js", "", nil); status != http.StatusNotFound {
+		t.Errorf("unknown static file = %d, want 404", status)
 	}
-	if cc := resp.Header.Get("Cache-Control"); !strings.Contains(cc, "immutable") {
-		t.Errorf("cache-control = %q", cc)
+}
+
+func TestJobPageLogIsLiveOnlyWhileRunning(t *testing.T) {
+	runner := blockingRunner{started: make(chan struct{})}
+	srv, _ := newTestServerWith(t, runner)
+	ws := createWorkspace(t, srv, map[string]string{"a.txt": "a"})
+	job := submit(t, srv, ws, "")
+	<-runner.started
+
+	page := func() string {
+		_, raw := do(t, "GET", srv.URL+"/ui/jobs/"+job.ID.String(), "", nil)
+		return string(raw)
+	}
+	if !strings.Contains(page(), `data-src="/jobs/`+job.ID.String()+`/logs" data-live`) {
+		t.Error("running job's log is not live")
+	}
+
+	do(t, "DELETE", srv.URL+"/jobs/"+job.ID.String(), "", nil)
+	followLogs(t, srv, job.ID.String())
+	if strings.Contains(page(), "data-live") {
+		t.Error("cancelled job's log is still live")
 	}
 }
 
