@@ -1,6 +1,8 @@
 package service
 
 import (
+	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -54,5 +56,33 @@ func TestCacheRetention_DeletesOnlyUnusedSharedCaches(t *testing.T) {
 				t.Errorf("cache kept = %v, want %v (stat err %v)", kept, tc.wantKept, err)
 			}
 		})
+	}
+}
+
+func TestCacheRetention_KeepsSharedCachesOfRunningJobs(t *testing.T) {
+	later := time.Now().Add(1000 * time.Hour)
+	var env *jobEnv
+	var keptWhileRunning error
+	env = newJobEnv(t, func(_ context.Context, spec RunSpec, _ io.Writer) (int, error) {
+		env.jobs.pruneCaches(later)
+		_, keptWhileRunning = os.Stat(spec.Caches[0].HostDir)
+		return 0, nil
+	})
+
+	req := env.request()
+	req.Caches = []string{"/tmp/.cache"}
+	job, err := env.jobs.Submit(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFinished(t, env.jobs, job.ID)
+	if keptWhileRunning != nil {
+		t.Errorf("cache of running job deleted: %v", keptWhileRunning)
+	}
+
+	env.jobs.pruneCaches(later)
+	dir := env.jobs.cacheMounts(env.wsID, req.Caches)[0].HostDir
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("expired cache kept after its job finished: stat err %v", err)
 	}
 }

@@ -24,12 +24,21 @@ func (s *JobService) pruneCaches(now time.Time) {
 	cutoff := now.Add(-s.limits.CacheRetention)
 	shared := filepath.Join(s.cachesDir, "shared")
 	for _, e := range readDirOrWarn(shared) {
-		info, err := e.Info()
-		if err != nil || !info.ModTime().Before(cutoff) {
-			continue
-		}
-		removeCache(filepath.Join(shared, e.Name()))
+		s.removeUnusedCache(filepath.Join(shared, e.Name()), cutoff)
 	}
+}
+
+func (s *JobService) removeUnusedCache(dir string, cutoff time.Time) {
+	s.cacheMu.Lock()
+	defer s.cacheMu.Unlock()
+	if s.cacheUsers[dir] > 0 {
+		return
+	}
+	info, err := os.Stat(dir)
+	if err != nil || !info.ModTime().Before(cutoff) {
+		return
+	}
+	removeCache(dir)
 }
 
 func readDirOrWarn(dir string) []os.DirEntry {

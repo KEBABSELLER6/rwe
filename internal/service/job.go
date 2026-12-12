@@ -110,6 +110,9 @@ type JobService struct {
 
 	mu   sync.Mutex
 	jobs map[uuid.UUID]*Job
+
+	cacheMu    sync.Mutex
+	cacheUsers map[string]int
 }
 
 func NewJobService(dir, cachesDir string, workspaces WorkspaceLocker, runner Runner, limits JobLimits) (*JobService, error) {
@@ -124,6 +127,7 @@ func NewJobService(dir, cachesDir string, workspaces WorkspaceLocker, runner Run
 		limits:     limits,
 		queue:      make(chan uuid.UUID, limits.QueueSize),
 		jobs:       map[uuid.UUID]*Job{},
+		cacheUsers: map[string]int{},
 	}
 	if err := s.load(); err != nil {
 		return nil, err
