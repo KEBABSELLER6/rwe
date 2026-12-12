@@ -115,8 +115,9 @@ func (s *JobService) runWithLog(ctx context.Context, id uuid.UUID, spec RunSpec,
 		return -1, nil, err
 	}
 	code, runErr := s.runner.Run(ctx, spec, log)
-	defer s.runner.Remove(spec.Name)
 	t.done("run")
+	s.runner.Remove(spec.Name)
+	t.done("cleanup")
 	collected := s.collectArtifacts(filepath.Dir(s.logPath(id)), artifacts, log)
 	t.done("artifacts")
 	return code, collected, errors.Join(runErr, log.Close())
@@ -124,7 +125,7 @@ func (s *JobService) runWithLog(ctx context.Context, id uuid.UUID, spec RunSpec,
 
 type phaseTimer struct {
 	last  time.Time
-	attrs []any
+	order []string
 	ms    map[string]int64
 }
 
@@ -134,11 +135,17 @@ func newPhaseTimer() *phaseTimer {
 
 func (t *phaseTimer) done(phase string) {
 	now := time.Now()
-	t.attrs = append(t.attrs, phase, now.Sub(t.last).Round(time.Millisecond))
-	t.ms[phase] = now.Sub(t.last).Milliseconds()
+	if _, seen := t.ms[phase]; !seen {
+		t.order = append(t.order, phase)
+	}
+	t.ms[phase] += now.Sub(t.last).Milliseconds()
 	t.last = now
 }
 
 func (t *phaseTimer) log(id uuid.UUID) {
-	slog.Info("job phases", append([]any{"job", id}, t.attrs...)...)
+	attrs := []any{"job", id}
+	for _, phase := range t.order {
+		attrs = append(attrs, phase, time.Duration(t.ms[phase])*time.Millisecond)
+	}
+	slog.Info("job phases", attrs...)
 }
