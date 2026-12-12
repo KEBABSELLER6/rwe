@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -44,6 +45,7 @@ func main() {
 	oidcGroup := flag.String("oidc-group", os.Getenv("RWE_OIDC_GROUP"), "group an OIDC user needs, required with -oidc-issuer (env RWE_OIDC_GROUP)")
 	engineSocket := flag.String("engine-socket", os.Getenv("RWE_ENGINE_SOCKET"), "mount this container engine socket into every job, e.g. /var/run/docker.sock; gives jobs control of the engine (env RWE_ENGINE_SOCKET)")
 	artifactMaxSize := flag.String("artifact-max-size", envOr("RWE_ARTIFACT_MAX_SIZE", "256m"), "drop a job's artifacts when together they are larger, e.g. 1g; 0 means no limit (env RWE_ARTIFACT_MAX_SIZE)")
+	maxCaches := flag.Int("max-caches", envInt("RWE_MAX_CACHES", service.DefaultJobLimits.MaxCaches), "most caches one job may list (env RWE_MAX_CACHES)")
 	flag.Parse()
 	if *token == "" {
 		*token = os.Getenv("RWE_TOKEN")
@@ -83,6 +85,12 @@ func main() {
 		os.Exit(2)
 	}
 
+	if *maxCaches < 1 {
+		slog.Error("invalid max caches, want at least 1", "value", *maxCaches)
+		os.Exit(2)
+	}
+	limits.MaxCaches = *maxCaches
+
 	retention, err := time.ParseDuration(*workspaceRetention)
 	if err != nil {
 		slog.Error("invalid workspace retention", "value", *workspaceRetention, "err", err)
@@ -100,6 +108,19 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func envInt(key string, fallback int) int {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		slog.Error("invalid integer", "env", key, "value", v)
+		os.Exit(2)
+	}
+	return n
 }
 
 func run(addr, engine, engineSocket, dataDir, token, oidcIssuer, oidcClientID, oidcGroup string, limits service.JobLimits, workspaceRetention time.Duration) error {

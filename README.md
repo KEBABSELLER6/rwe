@@ -61,7 +61,8 @@ Known limits:
   and the MCP `run` tool warn about the ones they skip.
 - Artifacts: only regular files and directories come back. Globs are one level deep (`*`, `?`,
   `[a-z]`), no `**`. Locally only the latest job's artifacts are kept.
-- Caches have no size cap; unused ones are deleted after `RWE_CACHE_RETENTION`.
+- Caches have no size cap; unused ones are deleted after `RWE_CACHE_RETENTION`. A job may list up
+  to `RWE_MAX_CACHES` of them (default 8).
 
 ## Quick start
 

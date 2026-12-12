@@ -12,19 +12,16 @@ import (
 	"uuid"
 )
 
-const (
-	WorkspaceMount = "/workspace"
-	maxCaches      = 8
-)
+const WorkspaceMount = "/workspace"
 
 type CacheMount struct {
 	HostDir string
 	Path    string
 }
 
-func validateCaches(paths []string) error {
-	if len(paths) > maxCaches {
-		return fmt.Errorf("%w: at most %d caches", ErrInvalidInput, maxCaches)
+func validateCaches(paths []string, max int) error {
+	if len(paths) > max {
+		return fmt.Errorf("%w: at most %d caches", ErrInvalidInput, max)
 	}
 	seen := map[string]bool{}
 	for _, p := range paths {
