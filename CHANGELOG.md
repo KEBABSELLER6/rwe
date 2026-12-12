@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.1.0](https://github.com/KEBABSELLER6/rwe/compare/v1.0.0...v1.1.0) (2026-12-12)
+
+
+### Features
+
+* delete finished jobs after RWE_JOB_RETENTION ([#113](https://github.com/KEBABSELLER6/rwe/issues/113)) ([2d08dd1](https://github.com/KEBABSELLER6/rwe/commit/2d08dd1e0911f5da9a71302d06b2368cc8e3c072))
+* list jobs with workspace, status and limit filters ([#110](https://github.com/KEBABSELLER6/rwe/issues/110)) ([fff5728](https://github.com/KEBABSELLER6/rwe/commit/fff5728655b947f4ec22350c5d420aac55e18a5b))
+* log in to the UI with a token and a session cookie ([#118](https://github.com/KEBABSELLER6/rwe/issues/118)) ([9e46578](https://github.com/KEBABSELLER6/rwe/commit/9e4657827354a9afd69f61de50b56d7d1edac657))
+* log in to the UI with OIDC (authorization code + PKCE) ([#119](https://github.com/KEBABSELLER6/rwe/issues/119)) ([15f1227](https://github.com/KEBABSELLER6/rwe/commit/15f122772e72031b5292923f61fb48a48004e07b))
+* serve a job page at /ui/jobs/{id} ([#116](https://github.com/KEBABSELLER6/rwe/issues/116)) ([9a782dd](https://github.com/KEBABSELLER6/rwe/commit/9a782dd2924c2b6ad731bb126b9ec88bb3232491))
+* serve a jobs list page at /ui/ ([#115](https://github.com/KEBABSELLER6/rwe/issues/115)) ([52e1bd6](https://github.com/KEBABSELLER6/rwe/commit/52e1bd657eed59c796f761b0a90848807d871cb9))
+* serve GET /jobs ([#112](https://github.com/KEBABSELLER6/rwe/issues/112)) ([946d995](https://github.com/KEBABSELLER6/rwe/commit/946d995ba560c115897f52a09a49b9015f6ace7e))
+* stop timed-out and cancelled jobs gracefully ([#114](https://github.com/KEBABSELLER6/rwe/issues/114)) ([5f26bf4](https://github.com/KEBABSELLER6/rwe/commit/5f26bf43a1e598761ea2964981a3b38c7724ab5b))
+* stream job logs live on the job page ([#117](https://github.com/KEBABSELLER6/rwe/issues/117)) ([d6c5d2e](https://github.com/KEBABSELLER6/rwe/commit/d6c5d2e3421252bd2447b62ae6d88c1de56f68be))
+
 ## [1.0.0](https://github.com/KEBABSELLER6/rwe/compare/v0.12.0...v1.0.0) (2026-12-12)
 
 
