@@ -72,8 +72,8 @@ func fakeProvider(t *testing.T, docIssuerPath string) *httptest.Server {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	mux.HandleFunc("GET "+issuerPath+".well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintf(w, `{"issuer":%q,"token_endpoint":"%s/token","userinfo_endpoint":"%s/userinfo","device_authorization_endpoint":"%s/device","jwks_uri":"%s/jwks"}`,
-			srv.URL+docIssuerPath, srv.URL, srv.URL, srv.URL, srv.URL)
+		fmt.Fprintf(w, `{"issuer":%q,"authorization_endpoint":"%s/authorize","token_endpoint":"%s/token","userinfo_endpoint":"%s/userinfo","device_authorization_endpoint":"%s/device","jwks_uri":"%s/jwks"}`,
+			srv.URL+docIssuerPath, srv.URL, srv.URL, srv.URL, srv.URL, srv.URL)
 	})
 	mux.HandleFunc("GET /jwks", func(w http.ResponseWriter, r *http.Request) {
 		key := signingKey.PublicKey
@@ -92,6 +92,8 @@ func fakeProvider(t *testing.T, docIssuerPath string) *httptest.Server {
 			w.WriteHeader(http.StatusBadRequest)
 		case r.FormValue("device_code") == "dev-1":
 			fmt.Fprint(w, `{"access_token":"member","refresh_token":"refresh-1","token_type":"Bearer","expires_in":300}`)
+		case r.FormValue("code") == "code-1" && r.FormValue("code_verifier") == "verifier-1" && r.FormValue("redirect_uri") == "https://box/ui/callback":
+			fmt.Fprint(w, `{"access_token":"browser","token_type":"Bearer","expires_in":300}`)
 		case r.FormValue("refresh_token") == "refresh-1":
 			fmt.Fprint(w, `{"access_token":"member-2","refresh_token":"refresh-2","token_type":"Bearer","expires_in":300}`)
 		default:

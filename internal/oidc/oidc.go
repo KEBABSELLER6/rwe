@@ -27,6 +27,7 @@ const userinfoCacheTTL = time.Minute
 type GroupChecker struct {
 	provider *gooidc.Provider
 	verifier *gooidc.IDTokenVerifier
+	clientID string
 	group    string
 
 	now   func() time.Time
@@ -45,7 +46,7 @@ func NewGroupChecker(ctx context.Context, issuer, clientID, group string) (*Grou
 		return nil, fmt.Errorf("discover %s: %w", issuer, err)
 	}
 	verifier := provider.Verifier(&gooidc.Config{ClientID: clientID})
-	return &GroupChecker{provider: provider, verifier: verifier, group: group, now: time.Now, cache: map[[sha256.Size]byte]cachedCheck{}}, nil
+	return &GroupChecker{provider: provider, verifier: verifier, clientID: clientID, group: group, now: time.Now, cache: map[[sha256.Size]byte]cachedCheck{}}, nil
 }
 
 func (c *GroupChecker) Check(ctx context.Context, token string) error {

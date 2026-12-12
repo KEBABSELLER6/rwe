@@ -26,9 +26,10 @@ var (
 		"app.js":  readStatic("app.js", "text/javascript; charset=utf-8"),
 	}
 	uiPages = map[string]*template.Template{
-		"jobs":  parsePage("jobs"),
-		"job":   parsePage("job"),
-		"login": parsePage("login"),
+		"jobs":     parsePage("jobs"),
+		"job":      parsePage("job"),
+		"login":    parsePage("login"),
+		"continue": parsePage("continue"),
 	}
 )
 
