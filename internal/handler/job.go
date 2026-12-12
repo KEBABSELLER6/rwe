@@ -4,7 +4,10 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strconv"
 	"time"
+	"uuid"
 
 	"github.com/KEBABSELLER6/rwe/internal/service"
 )
@@ -84,6 +87,48 @@ func (h *JobHandler) HandleGet(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, res)
+}
+
+type JobList struct {
+	Jobs []service.Job `json:"jobs"`
+}
+
+func (h *JobHandler) HandleList(w http.ResponseWriter, r *http.Request) {
+	filter, err := parseJobFilter(r.URL.Query())
+	if err != nil {
+		h.eh.HandleError(w, r, err)
+		return
+	}
+
+	jobs, err := h.s.List(filter)
+	if err != nil {
+		h.eh.HandleError(w, r, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, JobList{Jobs: jobs})
+}
+
+func parseJobFilter(q url.Values) (service.JobFilter, error) {
+	var filter service.JobFilter
+	if raw := q.Get("workspace"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return filter, fmt.Errorf("%w: invalid workspace id %q", service.ErrInvalidInput, raw)
+		}
+		filter.WorkspaceID = id
+	}
+	for _, status := range q["status"] {
+		filter.Statuses = append(filter.Statuses, service.JobStatus(status))
+	}
+	if raw := q.Get("limit"); raw != "" {
+		limit, err := strconv.Atoi(raw)
+		if err != nil {
+			return filter, fmt.Errorf("%w: invalid limit %q", service.ErrInvalidInput, raw)
+		}
+		filter.Limit = limit
+	}
+	return filter, nil
 }
 
 func (h *JobHandler) HandleCancel(w http.ResponseWriter, r *http.Request) {

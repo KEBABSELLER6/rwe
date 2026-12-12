@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -89,6 +90,56 @@ func TestSubmitWithWorkdir(t *testing.T) {
 	}
 }
 
+func listJobs(t *testing.T, srv *httptest.Server, query string) []string {
+	t.Helper()
+	status, raw := do(t, "GET", srv.URL+"/jobs"+query, "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("list = %d %s", status, raw)
+	}
+	var list JobList
+	if err := json.Unmarshal(raw, &list); err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{}
+	for _, job := range list.Jobs {
+		ids = append(ids, job.ID.String())
+	}
+	return ids
+}
+
+func TestListJobs(t *testing.T) {
+	srv := newTestServer(t)
+	if got := listJobs(t, srv, ""); len(got) != 0 {
+		t.Fatalf("empty server lists %v", got)
+	}
+
+	wsA := createWorkspace(t, srv, map[string]string{"a.txt": "a"})
+	wsB := createWorkspace(t, srv, map[string]string{"b.txt": "b"})
+	first := submit(t, srv, wsA, "")
+	followLogs(t, srv, first.ID.String())
+	second := submit(t, srv, wsB, "")
+	followLogs(t, srv, second.ID.String())
+	a, b := first.ID.String(), second.ID.String()
+
+	tests := []struct {
+		query string
+		want  []string
+	}{
+		{"", []string{b, a}},
+		{"?workspace=" + wsA.ID.String(), []string{a}},
+		{"?status=passed&status=running", []string{b, a}},
+		{"?status=failed", []string{}},
+		{"?limit=1", []string{b}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.query, func(t *testing.T) {
+			if got := listJobs(t, srv, tt.query); !slices.Equal(got, tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestJobRequestsRejected(t *testing.T) {
 	srv := newTestServer(t)
 	ws := createWorkspace(t, srv, map[string]string{"a.txt": "a"})
@@ -112,6 +163,10 @@ func TestJobRequestsRejected(t *testing.T) {
 		{"logs of unknown job", "GET", "/jobs/" + unknownID + "/logs", "", 404},
 		{"artifacts of unknown job", "GET", "/jobs/" + unknownID + "/artifacts", "", 404},
 		{"cancel unknown job", "DELETE", "/jobs/" + unknownID, "", 404},
+		{"list with bad workspace id", "GET", "/jobs?workspace=nope", "", 400},
+		{"list with unknown status", "GET", "/jobs?status=done", "", 400},
+		{"list with non-numeric limit", "GET", "/jobs?limit=ten", "", 400},
+		{"list with too large limit", "GET", "/jobs?limit=501", "", 400},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
