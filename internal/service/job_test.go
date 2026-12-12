@@ -547,3 +547,62 @@ func TestJob_CancelUnknownOrFinished(t *testing.T) {
 		t.Errorf("cancel finished job = %s, %v; want passed, unchanged", got.Status, err)
 	}
 }
+
+func TestJob_WorkersRunWorkspacesInParallel(t *testing.T) {
+	ws, wsDir, firstID := newSyncedWorkspace(t)
+	current, err := manifest.Load(filepath.Join(wsDir, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := ws.Create(t.Context(), makeTarGz(t, []entry{
+		{name: "keep.txt", body: "keep"},
+		{name: "change.txt", body: "old"},
+		{name: "gone/deep/a.txt", body: "a"},
+		{name: "half/b.txt", body: "b"},
+		{name: "half/c.txt", body: "c"},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var started sync.WaitGroup
+	started.Add(2)
+	both := make(chan struct{})
+	go func() { started.Wait(); close(both) }()
+	runner := &fakeRunner{run: func(ctx context.Context, _ RunSpec, _ io.Writer) (int, error) {
+		started.Done()
+		select {
+		case <-both:
+			return 0, nil
+		case <-time.After(2 * time.Second):
+			return -1, errors.New("the other job never started")
+		}
+	}}
+
+	limits := DefaultJobLimits
+	limits.Workers = 2
+	jobs, err := NewJobService(t.TempDir(), t.TempDir(), ws, runner, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped := make(chan struct{})
+	go func() {
+		jobs.Start(t.Context())
+		close(stopped)
+	}()
+	t.Cleanup(func() { <-stopped })
+
+	var ids []uuid.UUID
+	for _, id := range []uuid.UUID{firstID, second.ID} {
+		job, err := jobs.Submit(JobRequest{WorkspaceID: id, ExpectedHash: current.Hash(), Image: "golang:1.27", Command: []string{"make", "test"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, job.ID)
+	}
+	for _, id := range ids {
+		if job := waitFinished(t, jobs, id); job.Status != JobPassed {
+			t.Errorf("job %s status = %s (%s), want passed", id, job.Status, job.Error)
+		}
+	}
+}

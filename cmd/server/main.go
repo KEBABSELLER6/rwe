@@ -45,6 +45,7 @@ func main() {
 	oidcGroup := flag.String("oidc-group", os.Getenv("RWE_OIDC_GROUP"), "group an OIDC user needs, required with -oidc-issuer (env RWE_OIDC_GROUP)")
 	engineSocket := flag.String("engine-socket", os.Getenv("RWE_ENGINE_SOCKET"), "mount this container engine socket into every job, e.g. /var/run/docker.sock; gives jobs control of the engine (env RWE_ENGINE_SOCKET)")
 	artifactMaxSize := flag.String("artifact-max-size", envOr("RWE_ARTIFACT_MAX_SIZE", "256m"), "drop a job's artifacts when together they are larger, e.g. 1g; 0 means no limit (env RWE_ARTIFACT_MAX_SIZE)")
+	workers := flag.Int("workers", envInt("RWE_WORKERS", service.DefaultJobLimits.Workers), "jobs that may run at the same time, each from a different workspace (env RWE_WORKERS)")
 	maxCaches := flag.Int("max-caches", envInt("RWE_MAX_CACHES", service.DefaultJobLimits.MaxCaches), "most caches one job may list (env RWE_MAX_CACHES)")
 	flag.Parse()
 	if *token == "" {
@@ -84,6 +85,12 @@ func main() {
 		slog.Error("invalid artifact max size", "value", *artifactMaxSize, "err", err)
 		os.Exit(2)
 	}
+
+	if *workers < 1 {
+		slog.Error("invalid workers, want at least 1", "value", *workers)
+		os.Exit(2)
+	}
+	limits.Workers = *workers
 
 	if *maxCaches < 1 {
 		slog.Error("invalid max caches, want at least 1", "value", *maxCaches)
@@ -190,7 +197,7 @@ func run(addr, engine, engineSocket, dataDir, token, oidcIssuer, oidcClientID, o
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
-	logger.Info("server started", "version", version, "addr", ln.Addr().String(), "engine", engine, "engine_socket", engineSocket, "data", dataDir, "token_auth", token != "", "oidc_issuer", oidcIssuer, "oidc_client_id", oidcClientID, "oidc_group", oidcGroup, "job_memory", limits.MaxMemory, "log_retention", limits.LogRetention, "workspace_retention", workspaceRetention, "cache_retention", limits.CacheRetention, "artifact_retention", limits.ArtifactRetention, "artifact_max_size", limits.ArtifactMaxSize)
+	logger.Info("server started", "version", version, "addr", ln.Addr().String(), "engine", engine, "engine_socket", engineSocket, "data", dataDir, "token_auth", token != "", "oidc_issuer", oidcIssuer, "oidc_client_id", oidcClientID, "oidc_group", oidcGroup, "workers", limits.Workers, "job_memory", limits.MaxMemory, "log_retention", limits.LogRetention, "workspace_retention", workspaceRetention, "cache_retention", limits.CacheRetention, "artifact_retention", limits.ArtifactRetention, "artifact_max_size", limits.ArtifactMaxSize)
 
 	var runErr error
 	select {

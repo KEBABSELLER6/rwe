@@ -73,6 +73,7 @@ type JobLimits struct {
 	DefaultTimeout    time.Duration
 	MaxTimeout        time.Duration
 	QueueSize         int
+	Workers           int
 	MaxCaches         int
 	MaxMemory         int64
 	LogRetention      time.Duration
@@ -85,6 +86,7 @@ var DefaultJobLimits = JobLimits{
 	DefaultTimeout:    10 * time.Minute,
 	MaxTimeout:        time.Hour,
 	QueueSize:         16,
+	Workers:           1,
 	MaxCaches:         8,
 	LogRetention:      7 * 24 * time.Hour,
 	CacheRetention:    30 * 24 * time.Hour,
