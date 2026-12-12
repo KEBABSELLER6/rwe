@@ -20,6 +20,7 @@ type JobService interface {
 	Submit(req service.JobRequest) (service.Job, error)
 	FollowLogs(ctx context.Context, id uuid.UUID, emitLine func(line []byte) error) error
 	Get(id uuid.UUID) (service.Job, error)
+	List(filter service.JobFilter) ([]service.Job, error)
 	Cancel(id uuid.UUID) (service.Job, error)
 	OpenArtifacts(id uuid.UUID) (*os.Root, error)
 }
