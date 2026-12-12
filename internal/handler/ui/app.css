@@ -42,7 +42,7 @@ code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; fo
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
-header { padding: 12px 24px; border-bottom: 1px solid var(--border); }
+header { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--border); }
 .brand { color: var(--fg); font-weight: 600; font-size: 16px; }
 main { padding: 16px 24px; }
 
@@ -78,3 +78,9 @@ h2 a { font-size: 13px; margin-left: 8px; }
 .error { color: var(--red); }
 .artifacts { padding-left: 20px; }
 .log { margin: 0; padding: 12px; min-height: 4em; background: #0d1117; color: #e6edf3; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+button { font: inherit; color: var(--fg); background: var(--row); border: 1px solid var(--border); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+.logout { margin: 0; }
+.login { display: grid; gap: 8px; max-width: 320px; margin: 48px auto; }
+.login input { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
+.login .error { margin: 0; }

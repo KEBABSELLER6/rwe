@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>{{template "title" .}} · rwe</title>
+<title>{{template "title" .Data}} · rwe</title>
 <link rel="stylesheet" href="{{static "app.css"}}">
 <script src="{{static "app.js"}}" defer></script>
 </head>
 <body>
-<header><a href="/ui/" class="brand">rwe</a></header>
+<header>
+<a href="/ui/" class="brand">rwe</a>
+{{if .Session}}<form method="post" action="/ui/logout" class="logout"><button type="submit">log out</button></form>{{end}}
+</header>
 <main>
-{{template "content" .}}
+{{template "content" .Data}}
 </main>
 </body>
 </html>
