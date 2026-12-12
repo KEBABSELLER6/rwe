@@ -129,3 +129,61 @@ func TestJobRetention_PrunesExpiredArtifacts(t *testing.T) {
 		})
 	}
 }
+
+func TestJobRetention_PrunesExpiredJobs(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		retention time.Duration
+		age       time.Duration
+		wantJob   bool
+	}{
+		{"expired", time.Hour, 2 * time.Hour, false},
+		{"recent", time.Hour, time.Minute, true},
+		{"disabled", 0, 1000 * time.Hour, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newJobEnv(t, exitWith(0, nil, "hello\n"))
+			limits := withLimits(func(l *JobLimits) { l.JobRetention = tc.retention })
+			jobs, err := NewJobService(t.TempDir(), t.TempDir(), env.ws, env.runner, limits)
+			if err != nil {
+				t.Fatal(err)
+			}
+			job, err := jobs.Submit(env.request())
+			if err != nil {
+				t.Fatal(err)
+			}
+			jobs.run(t.Context(), job.ID)
+			finished, _ := jobs.Get(job.ID)
+
+			jobs.pruneJobs(finished.FinishedAt.Add(tc.age))
+
+			_, err = jobs.Get(job.ID)
+			if gotJob := err == nil; gotJob != tc.wantJob {
+				t.Errorf("job listed = %v, want %v (get err %v)", gotJob, tc.wantJob, err)
+			}
+			_, err = os.Stat(filepath.Dir(jobs.statePath(job.ID)))
+			if gotDir := err == nil; gotDir != tc.wantJob {
+				t.Errorf("job dir exists = %v, want %v (stat err %v)", gotDir, tc.wantJob, err)
+			}
+		})
+	}
+}
+
+func TestJobRetention_KeepsUnfinishedJobs(t *testing.T) {
+	env := newJobEnv(t, exitWith(0, nil, ""))
+	limits := withLimits(func(l *JobLimits) { l.JobRetention = time.Hour })
+	jobs, err := NewJobService(t.TempDir(), t.TempDir(), env.ws, env.runner, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := jobs.Submit(env.request())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	jobs.pruneJobs(time.Now().Add(365 * 24 * time.Hour))
+
+	if _, err := jobs.Get(job.ID); err != nil {
+		t.Errorf("queued job pruned: %v", err)
+	}
+}

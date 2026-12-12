@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"time"
 	"uuid"
 )
@@ -14,6 +15,7 @@ const pruneInterval = time.Hour
 func (s *JobService) prune(now time.Time) {
 	s.pruneLogs(now)
 	s.pruneArtifacts(now)
+	s.pruneJobs(now)
 	s.pruneCaches(now)
 }
 
@@ -29,6 +31,17 @@ func (s *JobService) pruneArtifacts(now time.Time) {
 	for _, id := range s.finishedBefore(now, s.limits.ArtifactRetention) {
 		if err := forceRemoveAll(s.artifactsDir(id)); err != nil {
 			slog.Warn("remove expired job artifacts", "job", id, "err", err)
+		}
+	}
+}
+
+func (s *JobService) pruneJobs(now time.Time) {
+	for _, id := range s.finishedBefore(now, s.limits.JobRetention) {
+		s.mu.Lock()
+		delete(s.jobs, id)
+		s.mu.Unlock()
+		if err := forceRemoveAll(filepath.Dir(s.statePath(id))); err != nil {
+			slog.Warn("remove expired job", "job", id, "err", err)
 		}
 	}
 }
