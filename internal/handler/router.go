@@ -26,6 +26,7 @@ func NewRouter(ws WorkspaceService, jobs JobService, logger *slog.Logger) http.H
 	mux.Handle("GET /{$}", http.RedirectHandler("/ui/", http.StatusFound))
 	mux.Handle("GET /ui", http.RedirectHandler("/ui/", http.StatusFound))
 	mux.HandleFunc("GET /ui/{$}", uiHandler.HandleJobs)
+	mux.HandleFunc("GET /ui/jobs/{id}", uiHandler.HandleJob)
 	mux.HandleFunc("GET /ui/static/app.css", uiHandler.HandleCSS)
 
 	return mux

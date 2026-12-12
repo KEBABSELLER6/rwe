@@ -45,6 +45,37 @@ func TestJobsPage(t *testing.T) {
 	}
 }
 
+func TestJobPage(t *testing.T) {
+	srv := newTestServer(t)
+	ws := createWorkspace(t, srv, map[string]string{"a.txt": "a"})
+	job := submit(t, srv, ws, `,"artifacts":["out.txt"],"caches":["/root/go/pkg/mod"]`)
+	followLogs(t, srv, job.ID.String())
+
+	status, raw := do(t, "GET", srv.URL+"/ui/jobs/"+job.ID.String(), "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("status = %d %s", status, raw)
+	}
+	for _, s := range []string{job.ID.String(), ws.ID.String(), "status-passed", "img", "build", "/root/go/pkg/mod", "out.txt", "5 B", "/jobs/" + job.ID.String() + "/artifacts"} {
+		if !strings.Contains(string(raw), s) {
+			t.Errorf("page lacks %q", s)
+		}
+	}
+
+	_, page := do(t, "GET", srv.URL+"/ui/", "", nil)
+	if !strings.Contains(string(page), `href="/ui/jobs/`+job.ID.String()+`"`) {
+		t.Error("jobs list does not link to the job page")
+	}
+}
+
+func TestJobPageRejected(t *testing.T) {
+	srv := newTestServer(t)
+	for path, want := range map[string]int{"/ui/jobs/nope": http.StatusBadRequest, "/ui/jobs/" + unknownID: http.StatusNotFound} {
+		if status, raw := do(t, "GET", srv.URL+path, "", nil); status != want {
+			t.Errorf("%s = %d %s, want %d", path, status, raw, want)
+		}
+	}
+}
+
 func TestJobsPageRejectsBadFilter(t *testing.T) {
 	srv := newTestServer(t)
 	if status, raw := do(t, "GET", srv.URL+"/ui/?status=nope", "", nil); status != http.StatusBadRequest {
@@ -97,5 +128,11 @@ func TestAgoAndTook(t *testing.T) {
 	}
 	if got := took(125_600); got != "2m6s" {
 		t.Errorf("took = %q", got)
+	}
+	if got := phases(map[string]int64{"run": 1500, "pull": 200}); got != "pull 200ms, run 1.5s" {
+		t.Errorf("phases = %q", got)
+	}
+	if got := size(3 << 20); got != "3.0 MiB" {
+		t.Errorf("size = %q", got)
 	}
 }

@@ -7,7 +7,9 @@ import (
 	"encoding/hex"
 	"fmt"
 	"html/template"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"uuid"
@@ -23,6 +25,7 @@ var (
 	uiCSSVersion = contentVersion(uiCSS)
 	uiPages      = map[string]*template.Template{
 		"jobs": parsePage("jobs"),
+		"job":  parsePage("job"),
 	}
 )
 
@@ -65,6 +68,20 @@ func (h *UIHandler) HandleJobs(w http.ResponseWriter, r *http.Request) {
 	renderPage(w, "jobs", page)
 }
 
+func (h *UIHandler) HandleJob(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "job")
+	if err != nil {
+		uiError(w, err)
+		return
+	}
+	job, err := h.jobs.Get(id)
+	if err != nil {
+		uiError(w, err)
+		return
+	}
+	renderPage(w, "job", job)
+}
+
 func (h *UIHandler) HandleCSS(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
@@ -100,6 +117,8 @@ var uiFuncs = template.FuncMap{
 	"join":       strings.Join,
 	"ago":        ago,
 	"took":       took,
+	"size":       size,
+	"phases":     phases,
 	"isNil":      func(id uuid.UUID) bool { return id == uuid.Nil() },
 }
 
@@ -131,6 +150,25 @@ func took(ms int64) string {
 		return d.Round(100 * time.Millisecond).String()
 	}
 	return d.Round(time.Second).String()
+}
+
+func phases(ms map[string]int64) string {
+	parts := []string{}
+	for _, name := range slices.Sorted(maps.Keys(ms)) {
+		parts = append(parts, name+" "+took(ms[name]))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func size(n int64) string {
+	switch {
+	case n < 1<<10:
+		return fmt.Sprintf("%d B", n)
+	case n < 1<<20:
+		return fmt.Sprintf("%.1f KiB", float64(n)/(1<<10))
+	default:
+		return fmt.Sprintf("%.1f MiB", float64(n)/(1<<20))
+	}
 }
 
 func mustRead(name string) []byte {

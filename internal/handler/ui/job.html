@@ -1,0 +1,27 @@
+{{define "title"}}job {{short .ID}}{{end}}
+
+{{define "content"}}
+<p class="back"><a href="/ui/">← jobs</a></p>
+<h1><code>{{.ID}}</code> <span class="status status-{{.Status}}">{{.Status}}</span></h1>
+
+<dl class="details">
+  <dt>workspace</dt><dd><a href="/ui/?workspace={{.WorkspaceID}}"><code>{{.WorkspaceID}}</code></a></dd>
+  <dt>image</dt><dd><code>{{.Image}}</code></dd>
+  <dt>command</dt><dd><code>{{join .Command " "}}</code></dd>
+  {{with .Workdir}}<dt>workdir</dt><dd><code>{{.}}</code></dd>{{end}}
+  {{with .Caches}}<dt>caches</dt><dd><code>{{join . ", "}}</code></dd>{{end}}
+  {{with .ExitCode}}<dt>exit code</dt><dd>{{.}}</dd>{{end}}
+  {{with .Error}}<dt>error</dt><dd class="error">{{.}}</dd>{{end}}
+  <dt>created</dt><dd>{{template "time" .CreatedAt}}</dd>
+  {{if not .StartedAt.IsZero}}<dt>started</dt><dd>{{template "time" .StartedAt}}</dd>{{end}}
+  {{if not .FinishedAt.IsZero}}<dt>finished</dt><dd>{{template "time" .FinishedAt}}</dd>{{end}}
+  <dt>took</dt><dd>{{took .DurationMS}}{{with .PhasesMS}} <span class="muted">({{phases .}})</span>{{end}}</dd>
+</dl>
+
+{{with .Artifacts}}
+<h2>artifacts <a href="/jobs/{{$.ID}}/artifacts" class="muted">download .tar.gz</a></h2>
+<ul class="artifacts">
+  {{range .}}<li><code>{{.Path}}</code> <span class="muted">{{size .Size}}</span></li>{{end}}
+</ul>
+{{end}}
+{{end}}

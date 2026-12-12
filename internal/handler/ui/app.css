@@ -66,3 +66,14 @@ main { padding: 16px 24px; }
 .status-queued, .status-cancelled { color: var(--gray); }
 
 .empty { color: var(--muted); }
+
+.muted { color: var(--muted); font-weight: normal; }
+.back { margin: 0 0 8px; }
+h1 { font-size: 18px; font-weight: 500; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+h2 { font-size: 15px; font-weight: 500; margin-top: 24px; }
+h2 a { font-size: 13px; margin-left: 8px; }
+.details { display: grid; grid-template-columns: max-content 1fr; gap: 6px 24px; margin: 0; }
+.details dt { color: var(--muted); }
+.details dd { margin: 0; overflow-wrap: anywhere; }
+.error { color: var(--red); }
+.artifacts { padding-left: 20px; }
