@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.0.0](https://github.com/KEBABSELLER6/rwe/compare/v0.12.0...v1.0.0) (2026-12-12)
+
+
+### Features
+
+* make the per-job cache limit a server setting ([#102](https://github.com/KEBABSELLER6/rwe/issues/102)) ([44d0542](https://github.com/KEBABSELLER6/rwe/commit/44d0542b2a1ab7f6a252e34f72cb7fe7fbc862a6))
+* run jobs from different workspaces in parallel ([#104](https://github.com/KEBABSELLER6/rwe/issues/104)) ([e5913ce](https://github.com/KEBABSELLER6/rwe/commit/e5913ce19850c5362b95b37c3561c45b9945e6d4))
+* run jobs under a configurable container runtime ([#105](https://github.com/KEBABSELLER6/rwe/issues/105)) ([954e0ed](https://github.com/KEBABSELLER6/rwe/commit/954e0edb47c47e0715730b27e487a3e1b6462366))
+
+
+### Bug Fixes
+
+* build with Go 1.27.5 for net/http and encoding/json fixes ([#103](https://github.com/KEBABSELLER6/rwe/issues/103)) ([401b28b](https://github.com/KEBABSELLER6/rwe/commit/401b28baed48c5147fc68744429becced3e0dd1f))
+* **deps:** update module github.com/coreos/go-oidc/v3 to v3.22.0 ([#99](https://github.com/KEBABSELLER6/rwe/issues/99)) ([2d8c952](https://github.com/KEBABSELLER6/rwe/commit/2d8c952cb22908010412ffaf8e6323cb207f42ee))
+* never prune a shared cache a running job uses ([#108](https://github.com/KEBABSELLER6/rwe/issues/108)) ([4bd81b7](https://github.com/KEBABSELLER6/rwe/commit/4bd81b7086defdeb95d8db368725a188a8c238e7))
+* remove the job container before collecting artifacts ([#107](https://github.com/KEBABSELLER6/rwe/issues/107)) ([d19ee10](https://github.com/KEBABSELLER6/rwe/commit/d19ee1071cc2adf9f724bc414ca9323c5240b79a))
+
+
+### Documentation
+
+* note that parallel jobs share shared caches ([#109](https://github.com/KEBABSELLER6/rwe/issues/109)) ([ff1e6a3](https://github.com/KEBABSELLER6/rwe/commit/ff1e6a39a2e560acb3a3a6b579d3cd52e5f94619))
+
 ## [0.12.0](https://github.com/KEBABSELLER6/rwe/compare/v0.11.0...v0.12.0) (2026-12-03)
 
 
