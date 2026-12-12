@@ -43,6 +43,7 @@ func main() {
 	oidcIssuer := flag.String("oidc-issuer", os.Getenv("RWE_OIDC_ISSUER"), "also accept OIDC access tokens from this issuer, checked at its userinfo endpoint (env RWE_OIDC_ISSUER)")
 	oidcClientID := flag.String("oidc-client-id", os.Getenv("RWE_OIDC_CLIENT_ID"), "client ID that OIDC access tokens must be issued to, required with -oidc-issuer (env RWE_OIDC_CLIENT_ID)")
 	oidcGroup := flag.String("oidc-group", os.Getenv("RWE_OIDC_GROUP"), "group an OIDC user needs, required with -oidc-issuer (env RWE_OIDC_GROUP)")
+	runtime := flag.String("runtime", os.Getenv("RWE_RUNTIME"), "container runtime for jobs, e.g. runsc or io.containerd.kata.v2; empty uses the engine's default (env RWE_RUNTIME)")
 	engineSocket := flag.String("engine-socket", os.Getenv("RWE_ENGINE_SOCKET"), "mount this container engine socket into every job, e.g. /var/run/docker.sock; gives jobs control of the engine (env RWE_ENGINE_SOCKET)")
 	artifactMaxSize := flag.String("artifact-max-size", envOr("RWE_ARTIFACT_MAX_SIZE", "256m"), "drop a job's artifacts when together they are larger, e.g. 1g; 0 means no limit (env RWE_ARTIFACT_MAX_SIZE)")
 	workers := flag.Int("workers", envInt("RWE_WORKERS", service.DefaultJobLimits.Workers), "jobs that may run at the same time, each from a different workspace (env RWE_WORKERS)")
@@ -104,7 +105,7 @@ func main() {
 		os.Exit(2)
 	}
 
-	if err := run(*addr, *engine, *engineSocket, *dataDir, *token, *oidcIssuer, *oidcClientID, *oidcGroup, limits, retention); err != nil {
+	if err := run(*addr, *engine, *runtime, *engineSocket, *dataDir, *token, *oidcIssuer, *oidcClientID, *oidcGroup, limits, retention); err != nil {
 		slog.Error("application stopped", "err", err)
 		os.Exit(1)
 	}
@@ -130,7 +131,7 @@ func envInt(key string, fallback int) int {
 	return n
 }
 
-func run(addr, engine, engineSocket, dataDir, token, oidcIssuer, oidcClientID, oidcGroup string, limits service.JobLimits, workspaceRetention time.Duration) error {
+func run(addr, engine, runtime, engineSocket, dataDir, token, oidcIssuer, oidcClientID, oidcGroup string, limits service.JobLimits, workspaceRetention time.Duration) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -156,6 +157,11 @@ func run(addr, engine, engineSocket, dataDir, token, oidcIssuer, oidcClientID, o
 	docker := runner.NewDocker(engine, owner)
 	if err := docker.Check(ctx); err != nil {
 		return fmt.Errorf("check container engine: %w", err)
+	}
+	if runtime != "" {
+		if err := docker.UseRuntime(ctx, runtime); err != nil {
+			return fmt.Errorf("use runtime: %w", err)
+		}
 	}
 	if engineSocket != "" {
 		if err := docker.ShareSocket(engineSocket); err != nil {
@@ -197,7 +203,7 @@ func run(addr, engine, engineSocket, dataDir, token, oidcIssuer, oidcClientID, o
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
-	logger.Info("server started", "version", version, "addr", ln.Addr().String(), "engine", engine, "engine_socket", engineSocket, "data", dataDir, "token_auth", token != "", "oidc_issuer", oidcIssuer, "oidc_client_id", oidcClientID, "oidc_group", oidcGroup, "workers", limits.Workers, "job_memory", limits.MaxMemory, "log_retention", limits.LogRetention, "workspace_retention", workspaceRetention, "cache_retention", limits.CacheRetention, "artifact_retention", limits.ArtifactRetention, "artifact_max_size", limits.ArtifactMaxSize)
+	logger.Info("server started", "version", version, "addr", ln.Addr().String(), "engine", engine, "runtime", runtime, "engine_socket", engineSocket, "data", dataDir, "token_auth", token != "", "oidc_issuer", oidcIssuer, "oidc_client_id", oidcClientID, "oidc_group", oidcGroup, "workers", limits.Workers, "job_memory", limits.MaxMemory, "log_retention", limits.LogRetention, "workspace_retention", workspaceRetention, "cache_retention", limits.CacheRetention, "artifact_retention", limits.ArtifactRetention, "artifact_max_size", limits.ArtifactMaxSize)
 
 	var runErr error
 	select {

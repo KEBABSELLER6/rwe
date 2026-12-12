@@ -9,10 +9,13 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -29,11 +32,14 @@ const (
 	jobSocket     = "/var/run/docker.sock"
 )
 
+var shimName = regexp.MustCompile(`^io\.containerd\.[a-z0-9_-]+\.v[0-9]+$`)
+
 type Docker struct {
 	binary    string
 	owner     string
 	socket    string
 	socketGID uint32
+	runtime   string
 }
 
 func NewDocker(binary, owner string) *Docker {
@@ -52,6 +58,26 @@ func (d *Docker) ShareSocket(path string) error {
 		return err
 	}
 	d.socketGID = info.Sys().(*syscall.Stat_t).Gid
+	return nil
+}
+
+func (d *Docker) UseRuntime(ctx context.Context, name string) error {
+	if d.binary == "docker" && !shimName.MatchString(name) {
+		ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+		defer cancel()
+		out, err := exec.CommandContext(ctx, d.binary, "info", "--format", "{{json .Runtimes}}").Output()
+		if err != nil {
+			return fmt.Errorf("list runtimes: %w", err)
+		}
+		var runtimes map[string]any
+		if err := json.Unmarshal(out, &runtimes); err != nil {
+			return fmt.Errorf("list runtimes: %w", err)
+		}
+		if _, ok := runtimes[name]; !ok {
+			return fmt.Errorf("docker has no runtime %q, it has: %s", name, strings.Join(slices.Sorted(maps.Keys(runtimes)), ", "))
+		}
+	}
+	d.runtime = name
 	return nil
 }
 
@@ -134,6 +160,9 @@ func (d *Docker) runArgs(spec service.RunSpec) ([]string, error) {
 		"--pids-limit", pidsLimit,
 		"--volume", filesDir + ":" + service.WorkspaceMount,
 		"--workdir", path.Join(service.WorkspaceMount, spec.Workdir),
+	}
+	if d.runtime != "" {
+		args = append(args, "--runtime", d.runtime)
 	}
 	if d.binary == "podman" {
 		args = append(args, "--user", "0:0")
