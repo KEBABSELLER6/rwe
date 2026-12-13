@@ -76,3 +76,7 @@ func (s *JobService) CountByStatus(workspaceID uuid.UUID) map[JobStatus]int {
 	}
 	return counts
 }
+
+func (s *JobService) Workers() int {
+	return max(s.limits.Workers, 1)
+}

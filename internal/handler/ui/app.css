@@ -150,6 +150,10 @@ h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; }
 
 button { font: inherit; color: var(--fg); background: var(--row); border: 1px solid var(--border); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
 .logout { margin: 0 0 0 auto; }
+.load { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.load::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--gray); }
+.load.busy::before { background: var(--blue); border-color: var(--blue); }
+.load ~ .logout { margin-left: 0; }
 .login { display: grid; gap: 8px; max-width: 320px; margin: 48px auto; }
 .login input { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
 .login .error { margin: 0; }

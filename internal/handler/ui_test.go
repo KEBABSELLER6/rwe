@@ -22,7 +22,7 @@ func TestJobsPage(t *testing.T) {
 		want      []string
 		notWanted []string
 	}{
-		{"", []string{shortID(a.ID), shortID(b.ID), "status-passed", "build", `<code class="muted">img</code>`, "all <b>2</b>", "passed <b>2</b>", "failed <b>0</b>"}, nil},
+		{"", []string{shortID(a.ID), shortID(b.ID), "status-passed", "build", `<code class="muted">img</code>`, "all <b>2</b>", "passed <b>2</b>", "failed <b>0</b>", "0/1 workers busy"}, nil},
 		{"?workspace=" + wsA.ID.String(), []string{shortID(a.ID), "clear", "all <b>1</b>", "passed <b>1</b>"}, []string{shortID(b.ID)}},
 		{"?status=failed", []string{"No jobs.", "passed <b>2</b>"}, []string{shortID(a.ID)}},
 	}
@@ -133,8 +133,12 @@ func TestJobPageLogIsLiveOnlyWhileRunning(t *testing.T) {
 		_, raw := do(t, "GET", srv.URL+"/ui/jobs/"+job.ID.String(), "", nil)
 		return string(raw)
 	}
-	if !strings.Contains(page(), `data-src="/jobs/`+job.ID.String()+`/logs" data-live`) {
+	running := page()
+	if !strings.Contains(running, `data-src="/jobs/`+job.ID.String()+`/logs" data-live`) {
 		t.Error("running job's log is not live")
+	}
+	if !strings.Contains(running, "1/1 workers busy") {
+		t.Error("header does not count the running job")
 	}
 
 	do(t, "DELETE", srv.URL+"/jobs/"+job.ID.String(), "", nil)
