@@ -110,8 +110,9 @@ type JobService struct {
 	limits     JobLimits
 	queue      chan uuid.UUID
 
-	mu   sync.Mutex
-	jobs map[uuid.UUID]*Job
+	mu      sync.Mutex
+	jobs    map[uuid.UUID]*Job
+	changed chan struct{}
 
 	cacheMu    sync.Mutex
 	cacheUsers map[string]int
@@ -129,6 +130,7 @@ func NewJobService(dir, cachesDir string, workspaces WorkspaceLocker, runner Run
 		limits:     limits,
 		queue:      make(chan uuid.UUID, limits.QueueSize),
 		jobs:       map[uuid.UUID]*Job{},
+		changed:    make(chan struct{}),
 		cacheUsers: map[string]int{},
 	}
 	if err := s.load(); err != nil {
@@ -202,6 +204,7 @@ func (s *JobService) Cancel(id uuid.UUID) (Job, error) {
 		job.FinishedAt = time.Now()
 		s.saveOrWarn(job)
 		s.workspaces.Release(job.WorkspaceID)
+		s.notifyLocked()
 	case JobRunning:
 		job.cancel(errCancelled)
 	}
@@ -278,6 +281,7 @@ func (s *JobService) newJob(req JobRequest, filesDir string) (Job, error) {
 
 	s.mu.Lock()
 	s.jobs[id] = job
+	s.notifyLocked()
 	s.mu.Unlock()
 	return *job, nil
 }
@@ -317,6 +321,7 @@ func checkWorkdir(filesDir, workdir string) error {
 func (s *JobService) forget(id uuid.UUID) {
 	s.mu.Lock()
 	delete(s.jobs, id)
+	s.notifyLocked()
 	s.mu.Unlock()
 	forceRemoveAll(filepath.Dir(s.logPath(id)))
 }

@@ -57,6 +57,7 @@ func (s *JobService) run(ctx context.Context, id uuid.UUID) {
 	job.cancel = cancel
 	spec, artifacts := job.spec, job.artifactPaths
 	s.saveOrWarn(job)
+	s.notifyLocked()
 	s.mu.Unlock()
 
 	phases := newPhaseTimer()
@@ -87,6 +88,7 @@ func (s *JobService) run(ctx context.Context, id uuid.UUID) {
 		job.Status = JobFailed
 		job.ExitCode = &code
 	}
+	s.notifyLocked()
 }
 
 func (s *JobService) runOnCopy(ctx context.Context, id uuid.UUID, spec RunSpec, artifacts []string, t *phaseTimer) (int, []Artifact, error) {

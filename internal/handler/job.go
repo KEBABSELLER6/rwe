@@ -14,6 +14,8 @@ import (
 	"github.com/KEBABSELLER6/rwe/internal/service"
 )
 
+const eventsPing = 30 * time.Second
+
 type JobHandler struct {
 	s  JobService
 	eh *ErrorHandler
@@ -178,6 +180,35 @@ func (h *JobHandler) HandleLogs(w http.ResponseWriter, r *http.Request) {
 	json.MarshalWrite(w, job)
 	fmt.Fprint(w, "\n\n")
 	rc.Flush()
+}
+
+func (h *JobHandler) HandleEvents(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.WriteHeader(http.StatusOK)
+	rc := http.NewResponseController(w)
+	fmt.Fprint(w, ": connected\n\n")
+	if rc.Flush() != nil {
+		return
+	}
+
+	ping := time.NewTicker(eventsPing)
+	defer ping.Stop()
+	changed := h.s.Changed()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-ping.C:
+			fmt.Fprint(w, ": ping\n\n")
+		case <-changed:
+			changed = h.s.Changed()
+			fmt.Fprint(w, "event: changed\ndata:\n\n")
+		}
+		if rc.Flush() != nil {
+			return
+		}
+	}
 }
 
 func (h *JobHandler) HandleRawLog(w http.ResponseWriter, r *http.Request) {

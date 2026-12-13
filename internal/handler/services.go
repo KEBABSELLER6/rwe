@@ -23,6 +23,7 @@ type JobService interface {
 	Get(id uuid.UUID) (service.Job, error)
 	List(filter service.JobFilter) ([]service.Job, error)
 	CountByStatus(workspaceID uuid.UUID) map[service.JobStatus]int
+	Changed() <-chan struct{}
 	Cancel(id uuid.UUID) (service.Job, error)
 	OpenArtifacts(id uuid.UUID) (*os.Root, error)
 }
