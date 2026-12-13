@@ -1,11 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -22,6 +24,9 @@ import (
 
 //go:embed logs
 var logsFS embed.FS
+
+//go:embed artifacts
+var artifactsFS embed.FS
 
 //go:embed demo.js
 var demoJS string
@@ -40,6 +45,7 @@ func main() {
 var appScript = regexp.MustCompile(`<script src="/ui/static/app.js(\?v=\w+)" defer></script>`)
 
 type demoTimeline struct {
+	Now   int64                `json:"now"`
 	Steps []int64              `json:"steps"`
 	Jobs  map[string]demoTimes `json:"jobs"`
 }
@@ -64,7 +70,7 @@ func build(out, base string, tl timeline, now time.Time) error {
 
 	steps := tl.steps()
 	final := tl.at(steps[len(steps)-1], now)
-	meta := demoTimeline{Jobs: map[string]demoTimes{}}
+	meta := demoTimeline{Now: now.UnixMilli(), Jobs: map[string]demoTimes{}}
 	for _, step := range steps {
 		meta.Steps = append(meta.Steps, step.Milliseconds())
 	}
@@ -95,6 +101,11 @@ func build(out, base string, tl timeline, now time.Time) error {
 		}
 		if err := write(out, "jobs/"+id+"/logs.txt", string(log)); err != nil {
 			return err
+		}
+		if sj.artifacts != "" {
+			if err := writeArtifacts(out, id, sj.artifacts); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -146,6 +157,18 @@ func write(out, name, body string) error {
 		return err
 	}
 	return os.WriteFile(path, []byte(body), 0o644)
+}
+
+func writeArtifacts(out, id, dir string) error {
+	sub, err := fs.Sub(artifactsFS, "artifacts/"+dir)
+	if err != nil {
+		return err
+	}
+	var buf bytes.Buffer
+	if err := service.WriteTarGz(&buf, sub); err != nil {
+		return err
+	}
+	return write(out, "jobs/"+id+"/artifacts", buf.String())
 }
 
 func redirect(to string) string {

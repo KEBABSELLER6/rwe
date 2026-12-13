@@ -114,6 +114,22 @@ class DemoEventSource extends EventTarget {
 
 window.EventSource = DemoEventSource;
 
+const ago = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
+};
+
+const tick = async () => {
+  const now = (await timeline).now + elapsed();
+  for (const time of document.querySelectorAll("time[datetime]")) {
+    const text = ago(now - Date.parse(time.dateTime));
+    if (time.textContent !== text) time.textContent = text;
+  }
+};
+
 document.addEventListener("DOMContentLoaded", async () => {
   try {
     const kind = route(location.href)?.kind;
@@ -132,6 +148,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const app = document.createElement("script");
     app.src = script.dataset.app;
     document.head.append(app);
+    await tick().catch(() => {});
     root.style.visibility = "";
+    setInterval(tick, 1000);
+    new MutationObserver(tick).observe(document.body, { childList: true, subtree: true });
   }
 });
