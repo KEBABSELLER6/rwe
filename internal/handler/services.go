@@ -22,6 +22,7 @@ type JobService interface {
 	OpenLog(id uuid.UUID) (*os.File, error)
 	Get(id uuid.UUID) (service.Job, error)
 	List(filter service.JobFilter) ([]service.Job, error)
+	CountByStatus(workspaceID uuid.UUID) map[service.JobStatus]int
 	Cancel(id uuid.UUID) (service.Job, error)
 	OpenArtifacts(id uuid.UUID) (*os.Root, error)
 }

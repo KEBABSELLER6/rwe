@@ -64,6 +64,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px 24px 40px; }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 16px; }
 .filters > a { padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 12.5px; }
 .filters > a.active { color: var(--fg); border-color: var(--fg); }
+.filters b { margin-left: 2px; font-weight: 600; color: var(--fg); }
 .chip { margin-left: 8px; color: var(--muted); font-size: 12.5px; }
 
 .card { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }

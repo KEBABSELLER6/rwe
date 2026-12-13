@@ -52,6 +52,8 @@ type jobsPage struct {
 	Workspace uuid.UUID
 	Status    service.JobStatus
 	Statuses  []service.JobStatus
+	Counts    map[service.JobStatus]int
+	Total     int
 }
 
 func (h *UIHandler) HandleJobs(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +68,10 @@ func (h *UIHandler) HandleJobs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page := jobsPage{Jobs: jobs, Workspace: filter.WorkspaceID, Statuses: uiStatuses}
+	page := jobsPage{Jobs: jobs, Workspace: filter.WorkspaceID, Statuses: uiStatuses, Counts: h.jobs.CountByStatus(filter.WorkspaceID)}
+	for _, n := range page.Counts {
+		page.Total += n
+	}
 	if len(filter.Statuses) == 1 {
 		page.Status = filter.Statuses[0]
 	}

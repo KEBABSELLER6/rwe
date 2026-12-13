@@ -4,9 +4,9 @@
 {{$ws := ""}}{{if not (isNil .Workspace)}}{{$ws = .Workspace.String}}{{end}}
 <h1>jobs</h1>
 <nav class="filters">
-  <a href="/ui/{{if $ws}}?workspace={{$ws}}{{end}}" {{if not .Status}}class="active"{{end}}>all</a>
+  <a href="/ui/{{if $ws}}?workspace={{$ws}}{{end}}" {{if not .Status}}class="active"{{end}}>all <b>{{.Total}}</b></a>
   {{range .Statuses}}
-  <a href="/ui/?status={{.}}{{if $ws}}&workspace={{$ws}}{{end}}" {{if eq . $.Status}}class="active"{{end}}>{{.}}</a>
+  <a href="/ui/?status={{.}}{{if $ws}}&workspace={{$ws}}{{end}}" {{if eq . $.Status}}class="active"{{end}}>{{.}} <b>{{index $.Counts .}}</b></a>
   {{end}}
   {{if $ws}}<span class="chip">workspace <code>{{short $.Workspace}}</code> <a href="/ui/{{if .Status}}?status={{.Status}}{{end}}" title="clear">×</a></span>{{end}}
 </nav>
