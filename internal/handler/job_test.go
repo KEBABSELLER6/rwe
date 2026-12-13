@@ -2,6 +2,7 @@ package handler
 
 import (
 	"archive/tar"
+	"bufio"
 	"bytes"
 	"compress/gzip"
 	"context"
@@ -15,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/KEBABSELLER6/rwe/internal/service"
 )
@@ -192,6 +194,38 @@ func TestLogsStreamLinesThenDone(t *testing.T) {
 	}
 	if final := finalJob(t, stream); final.ID != job.ID || final.Status != service.JobPassed {
 		t.Errorf("final job = %s %s, want %s passed", final.ID, final.Status, job.ID)
+	}
+}
+
+func TestEventsStreamSignalsChanges(t *testing.T) {
+	srv := newTestServer(t)
+	ws := createWorkspace(t, srv, map[string]string{"a.txt": "a"})
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", srv.URL+"/jobs/events", nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if ct := resp.Header.Get("Content-Type"); ct != "text/event-stream" {
+		t.Errorf("content-type = %q, want text/event-stream", ct)
+	}
+	events := bufio.NewReader(resp.Body)
+	if line, err := events.ReadString('\n'); err != nil || line != ": connected\n" {
+		t.Fatalf("first line = %q, %v", line, err)
+	}
+
+	submit(t, srv, ws, "")
+	for {
+		line, err := events.ReadString('\n')
+		if err != nil {
+			t.Fatalf("no changed event after submit: %v", err)
+		}
+		if line == "event: changed\n" {
+			return
+		}
 	}
 }
 

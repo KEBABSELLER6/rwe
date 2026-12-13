@@ -39,6 +39,7 @@ func (s *JobService) pruneJobs(now time.Time) {
 	for _, id := range s.finishedBefore(now, s.limits.JobRetention) {
 		s.mu.Lock()
 		delete(s.jobs, id)
+		s.notifyLocked()
 		s.mu.Unlock()
 		if err := forceRemoveAll(filepath.Dir(s.statePath(id))); err != nil {
 			slog.Warn("remove expired job", "job", id, "err", err)
