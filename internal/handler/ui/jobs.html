@@ -2,6 +2,7 @@
 
 {{define "content"}}
 {{$ws := ""}}{{if not (isNil .Workspace)}}{{$ws = .Workspace.String}}{{end}}
+<h1>jobs</h1>
 <nav class="filters">
   <a href="/ui/{{if $ws}}?workspace={{$ws}}{{end}}" {{if not .Status}}class="active"{{end}}>all</a>
   {{range .Statuses}}
@@ -11,9 +12,9 @@
 </nav>
 
 {{if .Jobs}}
-<table class="jobs">
+<div class="card"><table class="jobs">
   <thead>
-    <tr><th>status</th><th>job</th><th>workspace</th><th>command</th><th>created</th><th>took</th></tr>
+    <tr><th>status</th><th>job</th><th>workspace</th><th>command</th><th>image</th><th class="num">took</th><th class="num">created</th></tr>
   </thead>
   <tbody>
   {{range .Jobs}}
@@ -22,12 +23,13 @@
       <td><a href="/ui/jobs/{{.ID}}"><code title="{{.ID}}">{{short .ID}}</code></a></td>
       <td><a href="/ui/?workspace={{.WorkspaceID}}"><code title="{{.WorkspaceID}}">{{short .WorkspaceID}}</code></a></td>
       <td class="command"><code title="{{join .Command " "}}">{{join .Command " "}}</code></td>
-      <td>{{template "time" .CreatedAt}}</td>
-      <td>{{took .DurationMS}}</td>
+      <td><code class="muted">{{.Image}}</code></td>
+      <td class="num">{{took .DurationMS}}</td>
+      <td class="num muted">{{template "time" .CreatedAt}}</td>
     </tr>
   {{end}}
   </tbody>
-</table>
+</table></div>
 {{else}}
 <p class="empty">No jobs.</p>
 {{end}}
