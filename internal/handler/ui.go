@@ -75,7 +75,7 @@ func (h *UIHandler) HandleJobs(w http.ResponseWriter, r *http.Request) {
 	if len(filter.Statuses) == 1 {
 		page.Status = filter.Statuses[0]
 	}
-	renderPage(w, r, http.StatusOK, "jobs", page)
+	h.render(w, r, "jobs", page)
 }
 
 func (h *UIHandler) HandleJob(w http.ResponseWriter, r *http.Request) {
@@ -89,7 +89,7 @@ func (h *UIHandler) HandleJob(w http.ResponseWriter, r *http.Request) {
 		uiError(w, err)
 		return
 	}
-	renderPage(w, r, http.StatusOK, "job", job)
+	h.render(w, r, "job", job)
 }
 
 func (h *UIHandler) HandleStatic(w http.ResponseWriter, r *http.Request) {
@@ -114,12 +114,27 @@ func uiError(w http.ResponseWriter, err error) {
 
 type uiPage struct {
 	Session bool
+	Load    *workerLoad
 	Data    any
 }
 
+type workerLoad struct {
+	Workers, Running, Queued int
+}
+
+func (h *UIHandler) render(w http.ResponseWriter, r *http.Request, name string, data any) {
+	counts := h.jobs.CountByStatus(uuid.Nil())
+	load := &workerLoad{Workers: h.jobs.Workers(), Running: counts[service.JobRunning], Queued: counts[service.JobQueued]}
+	renderLayout(w, r, http.StatusOK, name, uiPage{Load: load, Data: data})
+}
+
 func renderPage(w http.ResponseWriter, r *http.Request, status int, name string, data any) {
+	renderLayout(w, r, status, name, uiPage{Data: data})
+}
+
+func renderLayout(w http.ResponseWriter, r *http.Request, status int, name string, page uiPage) {
 	_, err := r.Cookie(sessionCookie)
-	page := uiPage{Session: err == nil, Data: data}
+	page.Session = err == nil
 
 	var buf bytes.Buffer
 	if err := uiPages[name].ExecuteTemplate(&buf, "layout", page); err != nil {
