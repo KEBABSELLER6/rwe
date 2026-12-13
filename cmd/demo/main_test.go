@@ -37,7 +37,7 @@ func TestBuildPrefixesEveryPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := len(svc.jobs) + 2; pages != want {
+	if want := len(svc.jobs) + 2 + (len(svc.statuses())+1)*(len(svc.workspaces())+1); pages != want {
 		t.Errorf("got %d pages, want %d", pages, want)
 	}
 }

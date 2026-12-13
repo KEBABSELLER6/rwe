@@ -1,0 +1,6 @@
+level=info msg="[config_reader] Config search paths: [./ /workspace /]"
+level=info msg="[lintersdb] Active 6 linters: [errcheck govet ineffassign staticcheck unused gosec]"
+level=info msg="[loader] Go packages loading at mode 8767 took 1.38s"
+level=info msg="[runner] Issues before processing: 0, after processing: 0"
+level=info msg="Execution took 2.01s"
+0 issues.

@@ -48,6 +48,28 @@ func (s *jobService) Workers() int {
 	return 2
 }
 
+func (s *jobService) statuses() []string {
+	all := []service.JobStatus{
+		service.JobQueued, service.JobRunning, service.JobPassed, service.JobFailed,
+		service.JobTimeout, service.JobError, service.JobCancelled,
+	}
+	out := make([]string, len(all))
+	for i, status := range all {
+		out[i] = string(status)
+	}
+	return out
+}
+
+func (s *jobService) workspaces() []string {
+	var out []string
+	for _, job := range s.jobs {
+		if id := job.WorkspaceID.String(); !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 func (s *jobService) matches(job service.Job, workspaceID uuid.UUID) bool {
 	return workspaceID == uuid.Nil() || job.WorkspaceID == workspaceID
 }
@@ -79,8 +101,8 @@ func scriptedJobs(now time.Time) *jobService {
 	add("019b1f33-5a90-7e14-8b63-c27d1f4a9e08", core, "rust:1.92", []string{"cargo", "build", "--release"}, service.JobPassed, 0,
 		26*time.Minute, 94*time.Second, map[string]int64{"copy": 380, "run": 92800, "artifacts": 640, "cleanup": 180}, "cargo-build.log").Artifacts =
 		[]service.Artifact{{Path: "target/release/core", Size: 8_912_384}}
-	add("019b1f2e-3c77-7f05-a2e6-48b0d9c3f162", api, "golang:1.27", []string{"go", "vet", "./..."}, service.JobPassed, 0,
-		47*time.Minute, 2300*time.Millisecond, map[string]int64{"copy": 190, "run": 2010, "cleanup": 100}, "go-vet.log")
+	add("019b1f2e-3c77-7f05-a2e6-48b0d9c3f162", api, "golangci/golangci-lint:v2.7", []string{"golangci-lint", "run", "-v"}, service.JobPassed, 0,
+		47*time.Minute, 2300*time.Millisecond, map[string]int64{"copy": 190, "run": 2010, "cleanup": 100}, "golangci-lint.log")
 	timeout := add("019b1f21-9f40-7b88-b175-6e2a0c8d4f39", web, "mcr.microsoft.com/playwright:v1.57.0", []string{"npx", "playwright", "test"}, service.JobTimeout, 0,
 		2*time.Hour+10*time.Minute, 10*time.Minute, map[string]int64{"copy": 720, "run": 599100, "cleanup": 180}, "playwright.log")
 	timeout.ExitCode, timeout.Error = nil, "timed out after 10m0s"
