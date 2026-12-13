@@ -140,6 +140,17 @@ func TestJobPageLogIsLiveOnlyWhileRunning(t *testing.T) {
 	if !strings.Contains(running, "1/1 workers busy") {
 		t.Error("header does not count the running job")
 	}
+	if strings.Contains(running, "data-events") {
+		t.Error("running job's page still waits for it to start")
+	}
+
+	other := createWorkspace(t, srv, map[string]string{"b.txt": "b"})
+	queued := submit(t, srv, other, "")
+	_, raw := do(t, "GET", srv.URL+"/ui/jobs/"+queued.ID.String(), "", nil)
+	if !strings.Contains(string(raw), `data-events="/jobs/events" data-job="/jobs/`+queued.ID.String()+`"`) {
+		t.Error("queued job's page does not wait for it to start")
+	}
+	do(t, "DELETE", srv.URL+"/jobs/"+queued.ID.String(), "", nil)
 
 	do(t, "DELETE", srv.URL+"/jobs/"+job.ID.String(), "", nil)
 	followLogs(t, srv, job.ID.String())

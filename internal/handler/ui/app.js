@@ -63,6 +63,19 @@ if (log) {
     if ("live" in log.dataset) location.reload();
   });
 
+  if (log.dataset.events) {
+    const events = new EventSource(log.dataset.events);
+    events.addEventListener("changed", async () => {
+      const res = await fetch(log.dataset.job);
+      if (!res.ok) return events.close();
+      const job = await res.json();
+      if (job.status !== "queued") {
+        events.close();
+        location.reload();
+      }
+    });
+  }
+
   source.onerror = () => {
     source.close();
     const note = document.createElement("div");
