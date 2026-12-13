@@ -1,0 +1,11 @@
+go: downloading github.com/jackc/pgx/v5 v5.8.0
+go: downloading golang.org/x/sync v0.19.0
+ok  	example.com/api/internal/auth	1.384s
+ok  	example.com/api/internal/billing	2.912s
+ok  	example.com/api/internal/cache	1.207s
+ok  	example.com/api/internal/handler	2.645s
+ok  	example.com/api/internal/queue	3.118s
+ok  	example.com/api/internal/store	4.502s
+ok  	example.com/api/internal/webhook	1.876s
+?   	example.com/api/cmd/api	[no test files]
+?   	example.com/api/cmd/migrate	[no test files]
