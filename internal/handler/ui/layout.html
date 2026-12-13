@@ -12,6 +12,7 @@
 <header>
 <a href="/ui/" class="brand">rwe</a>
 <nav><a href="/ui/">jobs</a></nav>
+{{with .Load}}<span class="load{{if .Running}} busy{{end}}">{{.Running}}/{{.Workers}} workers busy{{if .Queued}} · {{.Queued}} queued{{end}}</span>{{end}}
 {{if .Session}}<form method="post" action="/ui/logout" class="logout"><button type="submit">log out</button></form>{{end}}
 </header>
 <main>
