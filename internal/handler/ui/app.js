@@ -81,3 +81,56 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     setTimeout(() => (button.textContent = "copy id"), 1500);
   });
 }
+
+const jobs = document.getElementById("jobs");
+
+if (jobs) {
+  const swap = (fresh, selector) => {
+    const now = document.querySelector(selector);
+    const next = fresh.querySelector(selector);
+    if (now && next) now.replaceWith(next);
+  };
+
+  let timer;
+  let busy = false;
+  let again = false;
+  let live = true;
+
+  const refresh = async () => {
+    if (busy) {
+      again = true;
+      return;
+    }
+    busy = true;
+    try {
+      const res = await fetch(location.href);
+      if (!res.ok || new URL(res.url).pathname !== location.pathname) {
+        live = false;
+        source.close();
+        return;
+      }
+      const fresh = new DOMParser().parseFromString(await res.text(), "text/html");
+      swap(fresh, "#jobs");
+      swap(fresh, "header .load");
+    } finally {
+      busy = false;
+      if (again && live) {
+        again = false;
+        schedule();
+      }
+    }
+  };
+
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(refresh, 250);
+  };
+
+  const source = new EventSource(jobs.dataset.events);
+  let opened = false;
+  source.onopen = () => {
+    if (opened) schedule();
+    opened = true;
+  };
+  source.addEventListener("changed", schedule);
+}
