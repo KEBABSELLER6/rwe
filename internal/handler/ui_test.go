@@ -55,7 +55,7 @@ func TestJobPage(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("status = %d %s", status, raw)
 	}
-	for _, s := range []string{job.ID.String(), ws.ID.String(), "status-passed", "img", "build", "/root/go/pkg/mod", "out.txt", "5 B", "/jobs/" + job.ID.String() + "/artifacts"} {
+	for _, s := range []string{job.ID.String(), ws.ID.String(), "status-passed", "img", "build", "/root/go/pkg/mod", "out.txt", "5 B", "/jobs/" + job.ID.String() + "/artifacts", "exit <strong>0</strong>"} {
 		if !strings.Contains(string(raw), s) {
 			t.Errorf("page lacks %q", s)
 		}
