@@ -1,6 +1,6 @@
 local_data/
 bin/
 .rwe/
-dist/
+/dist/
 coverage.out
 _site/
