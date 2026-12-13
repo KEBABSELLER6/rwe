@@ -1,0 +1,35 @@
+   Compiling core v0.4.2 (/workspace)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 34.18s
+     Running unittests src/lib.rs (target/debug/deps/core-5f3a9c1e2b7d4f80)
+
+running 14 tests
+test parse::tests::empty_input ... ok
+test parse::tests::nested_blocks ... ok
+test parse::tests::trailing_comma ... ok
+test queue::tests::fifo_order ... ok
+test queue::tests::drops_when_full ... FAILED
+test queue::tests::wakes_waiter ... ok
+test store::tests::round_trip ... ok
+test store::tests::compacts_on_close ... ok
+test store::tests::rejects_bad_header ... ok
+test sync::tests::diff_added ... ok
+test sync::tests::diff_removed ... ok
+test sync::tests::diff_renamed ... ok
+test sync::tests::hash_matches ... ok
+test sync::tests::skips_ignored ... ok
+
+failures:
+
+---- queue::tests::drops_when_full stdout ----
+
+thread 'queue::tests::drops_when_full' panicked at src/queue.rs:118:9:
+assertion `left == right` failed
+  left: 9
+ right: 8
+
+failures:
+    queue::tests::drops_when_full
+
+test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `--lib`

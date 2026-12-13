@@ -1,0 +1,14 @@
+
+> web@0.1.0 lint
+> eslint .
+
+
+/workspace/src/components/Checkout.tsx
+  42:9   error    'total' is assigned a value but never used      @typescript-eslint/no-unused-vars
+  88:15  warning  React Hook useEffect has a missing dependency: 'cart'  react-hooks/exhaustive-deps
+
+/workspace/src/lib/api.ts
+  17:3  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+✖ 3 problems (2 errors, 1 warning)
+

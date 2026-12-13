@@ -1,0 +1,10 @@
+   Compiling proc-macro2 v1.0.103
+   Compiling unicode-ident v1.0.22
+   Compiling libc v0.2.178
+   Compiling serde v1.0.228
+   Compiling quote v1.0.42
+   Compiling syn v2.0.111
+   Compiling serde_derive v1.0.228
+   Compiling tokio v1.48.0
+   Compiling core v0.4.2 (/workspace)
+    Finished `release` profile [optimized] target(s) in 1m 32s
