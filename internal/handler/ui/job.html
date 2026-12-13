@@ -43,7 +43,7 @@
         <input type="search" id="log-filter" placeholder="filter  /" aria-label="filter lines">
       </div>
     </div>
-    <div id="log" class="log" data-src="/jobs/{{.ID}}/logs"{{if not .Status.Finished}} data-live{{end}}></div>
+    <div id="log" class="log" data-src="/jobs/{{.ID}}/logs"{{if not .Status.Finished}} data-live{{end}}{{if eq .Status "queued"}} data-events="/jobs/events" data-job="/jobs/{{.ID}}"{{end}}></div>
   </section>
 
   <aside>
