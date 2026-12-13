@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -55,7 +56,7 @@ func TestJobPage(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("status = %d %s", status, raw)
 	}
-	for _, s := range []string{job.ID.String(), ws.ID.String(), "status-passed", "img", "build", "/root/go/pkg/mod", "out.txt", "5 B", "/jobs/" + job.ID.String() + "/artifacts", "exit <strong>0</strong>"} {
+	for _, s := range []string{job.ID.String(), ws.ID.String(), "status-passed", "img", "build", "/root/go/pkg/mod", "out.txt", "5 B", "/jobs/" + job.ID.String() + "/artifacts", "exit <strong>0</strong>", `<span class="ph-run" style="flex-grow: `} {
 		if !strings.Contains(string(raw), s) {
 			t.Errorf("page lacks %q", s)
 		}
@@ -159,8 +160,9 @@ func TestAgoAndTook(t *testing.T) {
 	if got := took(125_600); got != "2m6s" {
 		t.Errorf("took = %q", got)
 	}
-	if got := phases(map[string]int64{"run": 1500, "pull": 200}); got != "pull 200ms, run 1.5s" {
-		t.Errorf("phases = %q", got)
+	got := phases(map[string]int64{"cleanup": 3, "pull": 4, "run": 2, "copy": 1})
+	if want := []phase{{"copy", 1}, {"run", 2}, {"cleanup", 3}, {"pull", 4}}; !slices.Equal(got, want) {
+		t.Errorf("phases = %v, want %v", got, want)
 	}
 	if got := size(3 << 20); got != "3.0 MiB" {
 		t.Errorf("size = %q", got)

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -170,12 +171,28 @@ func took(ms int64) string {
 	return d.Round(time.Second).String()
 }
 
-func phases(ms map[string]int64) string {
-	parts := []string{}
-	for _, name := range slices.Sorted(maps.Keys(ms)) {
-		parts = append(parts, name+" "+took(ms[name]))
+var phaseOrder = []string{"copy", "run", "artifacts", "cleanup"}
+
+type phase struct {
+	Name string
+	MS   int64
+}
+
+func phases(ms map[string]int64) []phase {
+	rank := func(name string) int {
+		if i := slices.Index(phaseOrder, name); i >= 0 {
+			return i
+		}
+		return len(phaseOrder)
 	}
-	return strings.Join(parts, ", ")
+	names := slices.SortedFunc(maps.Keys(ms), func(a, b string) int {
+		return cmp.Or(cmp.Compare(rank(a), rank(b)), strings.Compare(a, b))
+	})
+	out := make([]phase, len(names))
+	for i, name := range names {
+		out[i] = phase{name, ms[name]}
+	}
+	return out
 }
 
 func size(n int64) string {
