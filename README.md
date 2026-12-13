@@ -10,6 +10,15 @@ A coding agent edits files locally, then calls rwe to verify the change: rwe syn
 to a server on your network, runs a command (e.g. `make test`) in a fresh container there,
 and returns the exit code and log. Your laptop stays free; the old box in the corner does the work.
 
+<a href="https://kebabseller6.github.io/rwe/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/ui-dark.png">
+    <img src="docs/ui-light.png" alt="rwe web UI: the jobs list with two jobs running on two workers and one queued" width="800">
+  </picture>
+</a>
+
+**[Try the live demo](https://kebabseller6.github.io/rwe/)**: the real web UI, playing a scripted run in your browser.
+
 ```
  laptop                                   box on your network
 ┌──────────────────────────┐   HTTP     ┌───────────────────────────────┐
@@ -216,6 +225,7 @@ rwe login
 
 Open the server in a browser: `/` goes to `/ui/`, the list of jobs (newest first, filter by status
 or workspace). A job's page has its details, artifacts to download and its log, live while it runs.
+The [live demo](https://kebabseller6.github.io/rwe/) shows it with scripted jobs.
 
 With auth on, the UI asks you to log in first:
 
