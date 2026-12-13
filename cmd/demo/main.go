@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +19,9 @@ import (
 
 //go:embed logs
 var logsFS embed.FS
+
+//go:embed demo.js
+var demoJS string
 
 func main() {
 	out := flag.String("out", "_site", "output directory")
@@ -32,7 +36,12 @@ func main() {
 
 func build(out, base string, svc *jobService) error {
 	router := handler.NewRouter(nil, svc, slog.New(slog.DiscardHandler))
-	prefix := strings.NewReplacer(`="/ui/`, `="`+base+`/ui/`, `="/jobs/`, `="`+base+`/jobs/`)
+	prefix := strings.NewReplacer(
+		`<script src="/ui/static/app.js`, `<script src="`+base+`/demo.js"></script>
+<script src="`+base+`/ui/static/app.js`,
+		`="/ui/`, `="`+base+`/ui/`,
+		`="/jobs/`, `="`+base+`/jobs/`,
+	)
 
 	page := func(path, file string) error {
 		body, err := get(router, path)
@@ -45,8 +54,25 @@ func build(out, base string, svc *jobService) error {
 	if err := write(out, "index.html", redirect(base+"/ui/")); err != nil {
 		return err
 	}
+	if err := write(out, "demo.js", demoJS); err != nil {
+		return err
+	}
 	if err := page("/ui/", "ui/index.html"); err != nil {
 		return err
+	}
+	for _, status := range append([]string{"all"}, svc.statuses()...) {
+		for _, ws := range append([]string{"all"}, svc.workspaces()...) {
+			q := url.Values{}
+			if status != "all" {
+				q.Set("status", status)
+			}
+			if ws != "all" {
+				q.Set("workspace", ws)
+			}
+			if err := page("/ui/?"+q.Encode(), "ui/views/"+status+"/"+ws+".html"); err != nil {
+				return err
+			}
+		}
 	}
 	for _, name := range []string{"app.css", "app.js"} {
 		if err := page("/ui/static/"+name, "ui/static/"+name); err != nil {
