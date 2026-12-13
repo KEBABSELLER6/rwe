@@ -1,0 +1,5 @@
+ok  	example.com/api/internal/auth	0.412s
+ok  	example.com/api/internal/billing	1.087s
+ok  	example.com/api/internal/handler	0.934s
+ok  	example.com/api/internal/store	2.215s
+?   	example.com/api/cmd/api	[no test files]

@@ -1,0 +1,12 @@
+
+Running 48 tests using 2 workers
+
+  ✓   1 [chromium] › auth.spec.ts:12:5 › signs in with email (2.1s)
+  ✓   2 [chromium] › auth.spec.ts:31:5 › signs out (1.4s)
+  ✓   3 [chromium] › cart.spec.ts:9:5 › adds an item (1.8s)
+  ✓   4 [chromium] › cart.spec.ts:27:5 › removes an item (1.6s)
+  ✓   5 [chromium] › checkout.spec.ts:14:5 › shows the total (2.4s)
+  ✘   6 [chromium] › checkout.spec.ts:40:5 › pays with a saved card (30.0s)
+  ✘   7 [chromium] › checkout.spec.ts:40:5 › pays with a saved card (retry #1) (30.0s)
+  ✓   8 [chromium] › search.spec.ts:8:5 › finds by name (1.2s)
+  ✓   9 [chromium] › search.spec.ts:22:5 › filters by price (1.9s)

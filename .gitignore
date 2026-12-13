@@ -3,3 +3,4 @@ bin/
 .rwe/
 dist/
 coverage.out
+_site/
