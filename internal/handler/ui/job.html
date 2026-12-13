@@ -7,7 +7,10 @@
   <span class="status pill status-{{.Status}}">{{.Status}}</span>
   <h1><code>{{join .Command " "}}</code></h1>
   <code class="muted" title="{{.ID}}">{{short .ID}}</code>
-  {{if .Artifacts}}<a href="/jobs/{{.ID}}/artifacts" class="button">artifacts .tar.gz</a>{{end}}
+  <div class="actions">
+    {{if .Artifacts}}<a href="/jobs/{{.ID}}/artifacts" class="button">artifacts .tar.gz</a>{{end}}
+    <button type="button" class="button" data-copy="{{.ID}}" hidden>copy id</button>
+  </div>
 </div>
 
 <p class="facts">
@@ -30,8 +33,16 @@
 
 <div class="split">
   <section class="logbox">
-    <h2>log</h2>
-    <pre id="log" class="log" data-src="/jobs/{{.ID}}/logs"{{if not .Status.Finished}} data-live{{end}}></pre>
+    <div class="logbar">
+      <h2>log</h2>
+      <span id="log-count"></span>
+      <div class="tools">
+        <button type="button" id="log-wrap" aria-pressed="true">wrap</button>
+        <button type="button" id="log-follow" aria-pressed="true">follow</button>
+        <input type="search" id="log-filter" placeholder="filter  /" aria-label="filter lines">
+      </div>
+    </div>
+    <div id="log" class="log" data-src="/jobs/{{.ID}}/logs"{{if not .Status.Finished}} data-live{{end}}></div>
   </section>
 
   <aside>
