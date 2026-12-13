@@ -3,6 +3,7 @@
 {{define "content"}}
 {{$ws := ""}}{{if not (isNil .Workspace)}}{{$ws = .Workspace.String}}{{end}}
 <h1>jobs</h1>
+<div id="jobs" data-events="/jobs/events">
 <nav class="filters">
   <a href="/ui/{{if $ws}}?workspace={{$ws}}{{end}}" {{if not .Status}}class="active"{{end}}>all <b>{{.Total}}</b></a>
   {{range .Statuses}}
@@ -34,4 +35,5 @@
 {{else}}
 <p class="empty">No jobs.</p>
 {{end}}
+</div>
 {{end}}

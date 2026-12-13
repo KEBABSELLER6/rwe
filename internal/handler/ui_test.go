@@ -22,7 +22,7 @@ func TestJobsPage(t *testing.T) {
 		want      []string
 		notWanted []string
 	}{
-		{"", []string{shortID(a.ID), shortID(b.ID), "status-passed", "build", `<code class="muted">img</code>`, "all <b>2</b>", "passed <b>2</b>", "failed <b>0</b>", "0/1 workers busy"}, nil},
+		{"", []string{shortID(a.ID), shortID(b.ID), "status-passed", "build", `<code class="muted">img</code>`, "all <b>2</b>", "passed <b>2</b>", "failed <b>0</b>", "0/1 workers busy", `data-events="/jobs/events"`}, nil},
 		{"?workspace=" + wsA.ID.String(), []string{shortID(a.ID), "clear", "all <b>1</b>", "passed <b>1</b>"}, []string{shortID(b.ID)}},
 		{"?status=failed", []string{"No jobs.", "passed <b>2</b>"}, []string{shortID(a.ID)}},
 	}
