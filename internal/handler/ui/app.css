@@ -75,6 +75,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px 24px 40px; }
 .jobs tbody tr:hover { background: var(--row); }
 .jobs .command { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; }
 .num { text-align: right; }
+@media (max-width: 1000px) { .jobs .wide { display: none; } }
 
 .status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
@@ -94,14 +95,15 @@ h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; }
 
 .crumbs { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
 .title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
-.title h1 { margin: 0; }
-.title h1 code { font-size: 22px; }
+.title h1 { flex: 1 1 300px; min-width: 0; margin: 0; }
+.title h1 code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 22px; }
 .title .actions { margin-left: auto; display: flex; gap: 8px; }
 .pill { padding: 2px 10px; border-radius: 999px; font-size: 13px; background: color-mix(in srgb, currentColor 12%, transparent); }
 .button { padding: 5px 12px; font-size: 13px; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
 .facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 16px; font-size: 13px; color: var(--muted); }
 .facts code, .facts b { color: var(--fg); font-weight: normal; }
 .facts strong { color: var(--fg); }
+.facts .error { color: var(--red); }
 .error { color: var(--red); }
 
 .phases { margin-bottom: 16px; }

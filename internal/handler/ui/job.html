@@ -5,7 +5,7 @@
 
 <div class="title">
   <span class="status pill status-{{.Status}}">{{.Status}}</span>
-  <h1><code>{{join .Command " "}}</code></h1>
+  <h1><code title="{{join .Command " "}}">{{join .Command " "}}</code></h1>
   <code class="muted" title="{{.ID}}">{{short .ID}}</code>
   <div class="actions">
     {{if .Artifacts}}<a href="/jobs/{{.ID}}/artifacts" class="button">artifacts .tar.gz</a>{{end}}
