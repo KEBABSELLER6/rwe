@@ -96,7 +96,7 @@ h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; }
 .title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .title h1 { margin: 0; }
 .title h1 code { font-size: 22px; }
-.title .button { margin-left: auto; }
+.title .actions { margin-left: auto; display: flex; gap: 8px; }
 .pill { padding: 2px 10px; border-radius: 999px; font-size: 13px; background: color-mix(in srgb, currentColor 12%, transparent); }
 .button { padding: 5px 12px; font-size: 13px; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
 .facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 16px; font-size: 13px; color: var(--muted); }
@@ -132,8 +132,17 @@ h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; }
 .artifacts li { display: flex; justify-content: space-between; gap: 8px; }
 
 .logbox { flex: 999 1 600px; min-width: 0; overflow: hidden; background: #111312; color: #d9ddd8; border: 1px solid #2a2e2b; border-radius: 8px; }
-.logbox h2 { margin: 0; padding: 8px 12px; border-bottom: 1px solid #2a2e2b; }
-.log { margin: 0; padding: 10px 16px; min-height: 4em; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.logbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #2a2e2b; font-size: 12.5px; }
+.logbox h2 { margin: 0; }
+#log-count { color: #9aa19b; }
+.tools { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.tools button, .tools input { font: inherit; padding: 4px 10px; color: #d9ddd8; background: transparent; border: 1px solid #2a2e2b; border-radius: 5px; }
+.tools button[aria-pressed="true"] { background: #2a2e2b; }
+.tools input { width: 140px; background: #1a1d1b; }
+.log { padding: 10px 0; min-height: 4em; font: 12.5px/20px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.log.nowrap { white-space: pre; overflow-x: auto; overflow-wrap: normal; }
+.log > div { padding: 0 16px 0 72px; }
+.log > [data-n]::before { content: attr(data-n); display: inline-block; width: 40px; margin: 0 16px 0 -56px; text-align: right; color: #8a918b; user-select: none; }
 .log .muted { color: #9aa19b; }
 
 button { font: inherit; color: var(--fg); background: var(--row); border: 1px solid var(--border); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
