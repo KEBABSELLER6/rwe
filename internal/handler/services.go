@@ -19,6 +19,7 @@ type WorkspaceService interface {
 type JobService interface {
 	Submit(req service.JobRequest) (service.Job, error)
 	FollowLogs(ctx context.Context, id uuid.UUID, emitLine func(line []byte) error) error
+	OpenLog(id uuid.UUID) (*os.File, error)
 	Get(id uuid.UUID) (service.Job, error)
 	List(filter service.JobFilter) ([]service.Job, error)
 	Cancel(id uuid.UUID) (service.Job, error)

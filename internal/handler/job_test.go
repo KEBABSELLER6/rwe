@@ -195,6 +195,35 @@ func TestLogsStreamLinesThenDone(t *testing.T) {
 	}
 }
 
+func TestRawLog(t *testing.T) {
+	srv := newTestServer(t)
+	ws := createWorkspace(t, srv, map[string]string{"a.txt": "a"})
+	job := submit(t, srv, ws, "")
+	followLogs(t, srv, job.ID.String())
+
+	resp, err := http.Get(srv.URL + "/jobs/" + job.ID.String() + "/logs.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK || string(body) != "hello\nworld\n" {
+		t.Errorf("raw log = %d %q, want 200 \"hello\\nworld\\n\"", resp.StatusCode, body)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "text/plain; charset=utf-8" {
+		t.Errorf("content-type = %q", ct)
+	}
+	if resp.Header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Error("raw log is not marked nosniff")
+	}
+
+	for path, want := range map[string]int{"/jobs/nope/logs.txt": http.StatusBadRequest, "/jobs/" + unknownID + "/logs.txt": http.StatusNotFound} {
+		if status, raw := do(t, "GET", srv.URL+path, "", nil); status != want {
+			t.Errorf("GET %s = %d %s, want %d", path, status, raw, want)
+		}
+	}
+}
+
 func TestRunningJobBlocksSyncAndArtifactsUntilCancelled(t *testing.T) {
 	runner := blockingRunner{started: make(chan struct{})}
 	srv, _ := newTestServerWith(t, runner)

@@ -16,6 +16,13 @@ const (
 	maxLogLine      = 64 << 10
 )
 
+func (s *JobService) OpenLog(id uuid.UUID) (*os.File, error) {
+	if _, err := s.Get(id); err != nil {
+		return nil, err
+	}
+	return os.Open(s.logPath(id))
+}
+
 func (s *JobService) FollowLogs(ctx context.Context, id uuid.UUID, emitLine func(line []byte) error) error {
 	if _, err := s.Get(id); err != nil {
 		return err
