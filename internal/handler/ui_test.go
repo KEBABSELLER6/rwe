@@ -22,9 +22,9 @@ func TestJobsPage(t *testing.T) {
 		want      []string
 		notWanted []string
 	}{
-		{"", []string{shortID(a.ID), shortID(b.ID), "status-passed", "build", `<code class="muted">img</code>`}, nil},
-		{"?workspace=" + wsA.ID.String(), []string{shortID(a.ID), "clear"}, []string{shortID(b.ID)}},
-		{"?status=failed", []string{"No jobs."}, []string{shortID(a.ID)}},
+		{"", []string{shortID(a.ID), shortID(b.ID), "status-passed", "build", `<code class="muted">img</code>`, "all <b>2</b>", "passed <b>2</b>", "failed <b>0</b>"}, nil},
+		{"?workspace=" + wsA.ID.String(), []string{shortID(a.ID), "clear", "all <b>1</b>", "passed <b>1</b>"}, []string{shortID(b.ID)}},
+		{"?status=failed", []string{"No jobs.", "passed <b>2</b>"}, []string{shortID(a.ID)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.query, func(t *testing.T) {

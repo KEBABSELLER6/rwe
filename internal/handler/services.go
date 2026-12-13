@@ -21,6 +21,7 @@ type JobService interface {
 	FollowLogs(ctx context.Context, id uuid.UUID, emitLine func(line []byte) error) error
 	Get(id uuid.UUID) (service.Job, error)
 	List(filter service.JobFilter) ([]service.Job, error)
+	CountByStatus(workspaceID uuid.UUID) map[service.JobStatus]int
 	Cancel(id uuid.UUID) (service.Job, error)
 	OpenArtifacts(id uuid.UUID) (*os.Root, error)
 }

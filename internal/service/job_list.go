@@ -64,3 +64,15 @@ func (s *JobService) List(filter JobFilter) ([]Job, error) {
 	})
 	return jobs[:min(len(jobs), filter.Limit)], nil
 }
+
+func (s *JobService) CountByStatus(workspaceID uuid.UUID) map[JobStatus]int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	counts := map[JobStatus]int{}
+	for _, job := range s.jobs {
+		if workspaceID == uuid.Nil() || job.WorkspaceID == workspaceID {
+			counts[job.Status]++
+		}
+	}
+	return counts
+}

@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -83,5 +84,22 @@ func TestJobList_RejectsBadFilter(t *testing.T) {
 		if _, err := s.List(filter); !errors.Is(err, ErrInvalidInput) {
 			t.Errorf("List(%+v) err = %v, want ErrInvalidInput", filter, err)
 		}
+	}
+}
+
+func TestJobList_CountByStatus(t *testing.T) {
+	wsA, wsB := uuid.New(), uuid.New()
+	s := newListService(t,
+		Job{ID: uuid.New(), WorkspaceID: wsA, Status: JobPassed},
+		Job{ID: uuid.New(), WorkspaceID: wsA, Status: JobPassed},
+		Job{ID: uuid.New(), WorkspaceID: wsA, Status: JobFailed},
+		Job{ID: uuid.New(), WorkspaceID: wsB, Status: JobPassed},
+	)
+
+	if got, want := s.CountByStatus(uuid.Nil()), map[JobStatus]int{JobPassed: 3, JobFailed: 1}; !maps.Equal(got, want) {
+		t.Errorf("all = %v, want %v", got, want)
+	}
+	if got, want := s.CountByStatus(wsB), map[JobStatus]int{JobPassed: 1}; !maps.Equal(got, want) {
+		t.Errorf("workspace = %v, want %v", got, want)
 	}
 }
