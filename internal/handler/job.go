@@ -2,7 +2,9 @@ package handler
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -176,6 +178,34 @@ func (h *JobHandler) HandleLogs(w http.ResponseWriter, r *http.Request) {
 	json.MarshalWrite(w, job)
 	fmt.Fprint(w, "\n\n")
 	rc.Flush()
+}
+
+func (h *JobHandler) HandleRawLog(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r, "job")
+	if err != nil {
+		h.eh.HandleError(w, r, err)
+		return
+	}
+
+	f, err := h.s.OpenLog(id)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		h.eh.HandleError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-cache")
+	if f == nil {
+		return
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	if err != nil {
+		h.eh.HandleError(w, r, err)
+		return
+	}
+	http.ServeContent(w, r, "", info.ModTime(), f)
 }
 
 func (h *JobHandler) HandleArtifacts(w http.ResponseWriter, r *http.Request) {

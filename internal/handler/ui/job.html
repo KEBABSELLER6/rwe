@@ -8,6 +8,7 @@
   <h1><code>{{join .Command " "}}</code></h1>
   <code class="muted" title="{{.ID}}">{{short .ID}}</code>
   <div class="actions">
+    <a href="/jobs/{{.ID}}/logs.txt" class="button">raw log</a>
     {{if .Artifacts}}<a href="/jobs/{{.ID}}/artifacts" class="button">artifacts .tar.gz</a>{{end}}
     <button type="button" class="button" data-copy="{{.ID}}" hidden>copy id</button>
   </div>

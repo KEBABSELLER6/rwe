@@ -464,6 +464,28 @@ func TestJob_FollowLogsOfFinishedJob(t *testing.T) {
 	}
 }
 
+func TestJob_OpenLog(t *testing.T) {
+	env := newJobEnv(t, exitWith(0, nil, "a\nb\n"))
+	job, err := env.jobs.Submit(env.request())
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFinished(t, env.jobs, job.ID)
+
+	f, err := env.jobs.OpenLog(job.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if got, _ := io.ReadAll(f); string(got) != "a\nb\n" {
+		t.Errorf("log = %q", got)
+	}
+
+	if _, err := env.jobs.OpenLog(uuid.NewV7()); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown job: err = %v, want ErrNotFound", err)
+	}
+}
+
 func TestJob_MaxMemory(t *testing.T) {
 	env := newJobEnv(t, exitWith(0, nil, ""))
 	env.jobs.limits.MaxMemory = 2 << 30
