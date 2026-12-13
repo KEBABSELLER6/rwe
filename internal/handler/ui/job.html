@@ -15,9 +15,18 @@
   <span>image <code>{{.Image}}</code></span>
   <span>created <b>{{template "time" .CreatedAt}}</b></span>
   <span>took <b>{{took .DurationMS}}</b></span>
-  {{with .PhasesMS}}<span class="muted">{{phases .}}</span>{{end}}
 </p>
 {{with .Error}}<p class="error">{{.}}</p>{{end}}
+
+{{with .PhasesMS}}
+<section class="panel phases">
+  <h2>phases</h2>
+  {{template "phasebar" phases .}}
+  <ul class="legend">
+    {{range phases .}}<li><span class="ph-{{.Name}}"></span>{{.Name}} <span class="muted">{{took .MS}}</span></li>{{end}}
+  </ul>
+</section>
+{{end}}
 
 <div class="split">
   <section class="logbox">

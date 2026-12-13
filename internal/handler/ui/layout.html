@@ -22,3 +22,4 @@
 {{end}}
 
 {{define "time"}}<time datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}" title="{{.Format "2006-01-02 15:04:05 MST"}}">{{ago .}}</time>{{end}}
+{{define "phasebar"}}<span class="phasebar">{{range .}}<span class="ph-{{.Name}}" style="flex-grow: {{.MS}}" title="{{.Name}} {{took .MS}}"></span>{{end}}</span>{{end}}
