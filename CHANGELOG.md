@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.2.0](https://github.com/KEBABSELLER6/rwe/compare/v1.1.0...v1.2.0) (2026-12-13)
+
+
+### Features
+
+* **demo:** generate a static demo site from the real UI templates ([#134](https://github.com/KEBABSELLER6/rwe/issues/134)) ([1fda810](https://github.com/KEBABSELLER6/rwe/commit/1fda810ab878174391c13d9e50356c821e73e42d))
+* **demo:** play a scripted timeline of queued, running and finished jobs ([#137](https://github.com/KEBABSELLER6/rwe/issues/137)) ([0b13da9](https://github.com/KEBABSELLER6/rwe/commit/0b13da9fb1a974af9ac97a4971bc2659eb026fc8))
+* **demo:** replay logs and filter the jobs list on the static site ([#136](https://github.com/KEBABSELLER6/rwe/issues/136)) ([5e26ec6](https://github.com/KEBABSELLER6/rwe/commit/5e26ec6366668267248f787b575b8eae0b8bba9d))
+* serve a job's log as plain text ([#128](https://github.com/KEBABSELLER6/rwe/issues/128)) ([6ebcd47](https://github.com/KEBABSELLER6/rwe/commit/6ebcd4798edb93f0186a53a5616830ab82ca4fb5))
+* stream job changes at GET /jobs/events ([#131](https://github.com/KEBABSELLER6/rwe/issues/131)) ([c1b04b5](https://github.com/KEBABSELLER6/rwe/commit/c1b04b57b3ade13396f54fa5b19ff1348a55b7ed))
+* **ui:** add a toolbar to the job log ([#126](https://github.com/KEBABSELLER6/rwe/issues/126)) ([697efb3](https://github.com/KEBABSELLER6/rwe/commit/697efb3596d5d54d0f01fbe63e055b2b966c7961))
+* **ui:** draw job phases as a bar ([#125](https://github.com/KEBABSELLER6/rwe/issues/125)) ([2b71bb5](https://github.com/KEBABSELLER6/rwe/commit/2b71bb58db396ad01df9ac1f0f68c78829adc7c7))
+* **ui:** lay out the job page like a CI run ([#124](https://github.com/KEBABSELLER6/rwe/issues/124)) ([dd4ce77](https://github.com/KEBABSELLER6/rwe/commit/dd4ce7740152960de448818f1ed0aaaa04c64b02))
+* **ui:** reload a queued job's page when it starts ([#133](https://github.com/KEBABSELLER6/rwe/issues/133)) ([5e63008](https://github.com/KEBABSELLER6/rwe/commit/5e63008f2f08effaa5d05a8fac91519f57f738a4))
+* **ui:** restyle the header and jobs list ([#122](https://github.com/KEBABSELLER6/rwe/issues/122)) ([15f4634](https://github.com/KEBABSELLER6/rwe/commit/15f4634e4ea5f8bb0e4ed3c17dcefd9212a69919))
+* **ui:** show job counts on the status filters ([#129](https://github.com/KEBABSELLER6/rwe/issues/129)) ([6b60bff](https://github.com/KEBABSELLER6/rwe/commit/6b60bffd9b281f5fd735aa167176116e392eee2f))
+* **ui:** show worker usage in the header ([#130](https://github.com/KEBABSELLER6/rwe/issues/130)) ([c7cc2df](https://github.com/KEBABSELLER6/rwe/commit/c7cc2df74de4bc1b669ba2ae09c2440032e77444))
+* **ui:** update the jobs list live ([#132](https://github.com/KEBABSELLER6/rwe/issues/132)) ([3488676](https://github.com/KEBABSELLER6/rwe/commit/3488676522c3e9c97f8e68921bc213b4287b193c))
+
+
+### Bug Fixes
+
+* **demo:** live relative times and a real artifacts download ([#138](https://github.com/KEBABSELLER6/rwe/issues/138)) ([44de54d](https://github.com/KEBABSELLER6/rwe/commit/44de54d53337a7ca3aba44a8868793368601c4fb))
+* **ui:** clamp long job titles, colour failed exit codes, fit narrow screens ([#127](https://github.com/KEBABSELLER6/rwe/issues/127)) ([bc08e8c](https://github.com/KEBABSELLER6/rwe/commit/bc08e8cd4b757d6a5aa1306a54b956896f46a758))
+
 ## [1.1.0](https://github.com/KEBABSELLER6/rwe/compare/v1.0.0...v1.1.0) (2026-12-12)
 
 
