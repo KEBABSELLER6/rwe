@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/KEBABSELLER6/rwe/compare/v1.2.0...v1.2.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/zalando/go-keyring to v0.2.9 ([#141](https://github.com/KEBABSELLER6/rwe/issues/141)) ([1215cfa](https://github.com/KEBABSELLER6/rwe/commit/1215cfa92c70deb56826d6086f7092cb7ee3eb83))
+
 ## [1.2.0](https://github.com/KEBABSELLER6/rwe/compare/v1.1.0...v1.2.0) (2026-12-13)
 
 
